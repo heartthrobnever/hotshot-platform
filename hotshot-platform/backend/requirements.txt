@@ -1,0 +1,34 @@
+# Web framework
+fastapi
+uvicorn[standard]
+
+# Database
+sqlalchemy
+psycopg2-binary
+alembic
+
+# Auth
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+
+# Validation
+pydantic
+pydantic-settings
+pydantic[email]
+
+# HTTP client (for external APIs)
+httpx
+
+# Utils
+python-dotenv
+geopy
+
+# Background tasks
+celery
+redis
+
+# Testing
+pytest
+pytest-asyncio
+httpx

@@ -65,8 +65,9 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (companyError) {
+        console.error("Company creation error:", companyError);
         return NextResponse.json(
-          { error: "Failed to create company" },
+          { error: "Failed to create company", details: companyError.message },
           { status: 500 }
         );
       }
@@ -92,8 +93,9 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (userError) {
+      console.error("User creation error:", userError);
       return NextResponse.json(
-        { error: "Failed to create user" },
+        { error: "Failed to create user", details: userError.message },
         { status: 500 }
       );
     }
@@ -105,7 +107,8 @@ export async function POST(request: NextRequest) {
       { ...tokens, user },
       { status: 201 }
     );
-  } catch {
+  } catch (error) {
+    console.error("Registration error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

@@ -1,0 +1,153 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/auth-context";
+import Button from "@/components/ui/button";
+import Input from "@/components/ui/input";
+import Select from "@/components/ui/select";
+
+export default function RegisterPage() {
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+    first_name: "",
+    last_name: "",
+    phone: "",
+    role: "shipper",
+    company_name: "",
+  });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { register } = useAuth();
+  const router = useRouter();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      await register(formData);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const needsCompany = formData.role === "shipper" || formData.role === "dispatcher";
+
+  return (
+    <div className="flex min-h-[80vh] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+          <h1 className="text-2xl font-bold text-gray-900">Create your account</h1>
+          <p className="mt-2 text-sm text-gray-600">Join the Hotshot freight marketplace</p>
+
+          {error && (
+            <div className="mt-4 bg-red-50 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <Select
+              id="role"
+              name="role"
+              label="I am a..."
+              value={formData.role}
+              onChange={handleChange}
+              options={[
+                { value: "shipper", label: "Shipper - I need freight moved" },
+                { value: "dispatcher", label: "Dispatcher - I manage drivers" },
+                { value: "driver", label: "Driver - I haul freight" },
+              ]}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                id="first_name"
+                name="first_name"
+                label="First name"
+                value={formData.first_name}
+                onChange={handleChange}
+                required
+              />
+              <Input
+                id="last_name"
+                name="last_name"
+                label="Last name"
+                value={formData.last_name}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <Input
+              id="email"
+              name="email"
+              label="Email"
+              type="email"
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="you@company.com"
+              required
+            />
+
+            <Input
+              id="phone"
+              name="phone"
+              label="Phone (optional)"
+              type="tel"
+              value={formData.phone}
+              onChange={handleChange}
+              placeholder="(555) 123-4567"
+            />
+
+            <Input
+              id="password"
+              name="password"
+              label="Password"
+              type="password"
+              value={formData.password}
+              onChange={handleChange}
+              placeholder="Min. 8 characters"
+              required
+              minLength={8}
+            />
+
+            {needsCompany && (
+              <Input
+                id="company_name"
+                name="company_name"
+                label="Company name"
+                value={formData.company_name}
+                onChange={handleChange}
+                placeholder={formData.role === "shipper" ? "Your shipping company" : "Your trucking company"}
+                required
+              />
+            )}
+
+            <Button type="submit" loading={loading} className="w-full">
+              Create account
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-gray-600">
+            Already have an account?{" "}
+            <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

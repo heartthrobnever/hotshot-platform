@@ -1,0 +1,14 @@
+#!/bin/bash
+cat > .env.local << 'EOF'
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL=https://alpxiszmixhkmpdmylik.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFscHhpc3ptaXhoa21wZG15bGlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1MDQ4OTEsImV4cCI6MjA4ODA4MDg5MX0.lv4jlU8Q37ha03rrFRb0t7IkGjDgV6wgrV0Flgg2jGM
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFscHhpc3ptaXhoa21wZG15bGlrIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MjUwNDg5MSwiZXhwIjoyMDg4MDgwODkxfQ.RzMKFyoRJfK8dIG5ddep8wCZGT9GQUhGg8X77MjEk0A
+
+# JWT
+JWT_SECRET_KEY=LNkdkap+2guAEEqlMZg7e2z0JdMSe0YdPjh3ULW+KnU=
+
+# Platform
+PLATFORM_FEE_PERCENT=6.0
+EOF
+echo ".env.local created successfully!"

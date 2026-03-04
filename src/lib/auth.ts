@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs";
+import { hash as bcryptHash, compare as bcryptCompare } from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import type { User, UserRole } from "@/types/database";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,14 +12,14 @@ const REFRESH_TOKEN_EXPIRE_DAYS = 7;
 // ============ Password Hashing ============
 
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
+  return bcryptHash(password, 12);
 }
 
 export async function verifyPassword(
   plainPassword: string,
   hashedPassword: string
 ): Promise<boolean> {
-  return bcrypt.compare(plainPassword, hashedPassword);
+  return bcryptCompare(plainPassword, hashedPassword);
 }
 
 // ============ JWT Tokens ============

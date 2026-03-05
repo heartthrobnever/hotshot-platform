@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/auth/auth-context";
 import { ThemeProvider } from "@/components/theme/theme-context";
 import Navbar from "@/components/layout/navbar";
+import ChatWidget from "@/components/chat/chat-widget";
 
 export const metadata: Metadata = {
   title: "Hotshot Platform",
@@ -21,6 +22,7 @@ export default function RootLayout({
           <AuthProvider>
             <Navbar />
             <main>{children}</main>
+            <ChatWidget />
           </AuthProvider>
         </ThemeProvider>
       </body>

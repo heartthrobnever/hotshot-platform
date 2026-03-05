@@ -99,7 +99,7 @@ export default function Navbar() {
 
 function getNavLinks(role?: string) {
   const links = [
-    { href: "/dashboard", label: "Dashboard" },
+    { href: "/dashboard", label: "Dashboard" }, { href: "/profile", label: "Profile" },
   ];
 
   if (role === "shipper") {

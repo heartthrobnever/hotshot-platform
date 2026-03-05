@@ -92,6 +92,43 @@ CREATE INDEX idx_vehicles_company ON vehicles(company_id);
 ALTER TABLE users
   ADD CONSTRAINT fk_users_vehicle FOREIGN KEY (assigned_vehicle_id) REFERENCES vehicles(id);
 
+
+-- ============ Profiles ============
+CREATE TABLE profiles (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  first_name VARCHAR(100),
+  last_name VARCHAR(100),
+  email VARCHAR(255),
+  role user_role,
+  avatar_url TEXT,
+  bio TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Auto-update the updated_at timestamp
+CREATE OR REPLACE FUNCTION update_profiles_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_profiles_updated_at
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION update_profiles_updated_at();
+
+-- Enable RLS for the table
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+-- Optional policy: allow users to manage their own profile
+CREATE POLICY "User can manage own profile" 
+ON profiles
+FOR ALL
+USING (auth.uid() = id);
+
+
 -- ============ Loads ============
 
 CREATE TABLE loads (

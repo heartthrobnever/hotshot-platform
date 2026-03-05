@@ -46,7 +46,7 @@ export default function NewLoadPage() {
   if (user?.role !== "shipper") {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <p className="text-gray-500">Only shippers can post loads.</p>
+        <p className="text-gray-500 dark:text-purple-400">Only shippers can post loads.</p>
       </div>
     );
   }
@@ -83,10 +83,10 @@ export default function NewLoadPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Post a New Load</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100 mb-6">Post a New Load</h1>
 
       {error && (
-        <div className="mb-6 bg-red-50 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="mb-6 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -95,7 +95,7 @@ export default function NewLoadPage() {
         {/* Origin */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Origin</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-purple-100">Origin</h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input id="origin_company_name" name="origin_company_name" label="Company Name" value={formData.origin_company_name} onChange={handleChange} />
@@ -113,7 +113,7 @@ export default function NewLoadPage() {
         {/* Destination */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Destination</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-purple-100">Destination</h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input id="dest_company_name" name="dest_company_name" label="Company Name" value={formData.dest_company_name} onChange={handleChange} />
@@ -131,7 +131,7 @@ export default function NewLoadPage() {
         {/* Schedule */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Schedule</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-purple-100">Schedule</h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input id="pickup_date" name="pickup_date" label="Pickup Date" type="datetime-local" value={formData.pickup_date} onChange={handleChange} required />
@@ -142,7 +142,7 @@ export default function NewLoadPage() {
         {/* Freight Details */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Freight Details</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-purple-100">Freight Details</h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input id="weight_lbs" name="weight_lbs" label="Weight (lbs)" type="number" value={formData.weight_lbs} onChange={handleChange} required placeholder="10000" />
@@ -165,28 +165,28 @@ export default function NewLoadPage() {
               ]}
             />
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-purple-300 mb-1">Description</label>
               <textarea
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
                 rows={3}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="block w-full rounded-lg border border-gray-300 dark:border-purple-750 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-purple-850 dark:text-purple-100 dark:focus:ring-purple-500 dark:focus:border-purple-500 dark:placeholder-purple-400"
                 placeholder="Describe the freight..."
               />
             </div>
             <div className="md:col-span-2 flex space-x-6">
               <label className="flex items-center space-x-2">
-                <input type="checkbox" name="requires_tarping" checked={formData.requires_tarping} onChange={handleChange} className="rounded border-gray-300" />
-                <span className="text-sm text-gray-700">Requires Tarping</span>
+                <input type="checkbox" name="requires_tarping" checked={formData.requires_tarping} onChange={handleChange} className="rounded border-gray-300 dark:border-purple-750 dark:bg-purple-850" />
+                <span className="text-sm text-gray-700 dark:text-purple-300">Requires Tarping</span>
               </label>
               <label className="flex items-center space-x-2">
-                <input type="checkbox" name="requires_chains" checked={formData.requires_chains} onChange={handleChange} className="rounded border-gray-300" />
-                <span className="text-sm text-gray-700">Requires Chains</span>
+                <input type="checkbox" name="requires_chains" checked={formData.requires_chains} onChange={handleChange} className="rounded border-gray-300 dark:border-purple-750 dark:bg-purple-850" />
+                <span className="text-sm text-gray-700 dark:text-purple-300">Requires Chains</span>
               </label>
               <label className="flex items-center space-x-2">
-                <input type="checkbox" name="hazmat" checked={formData.hazmat} onChange={handleChange} className="rounded border-gray-300" />
-                <span className="text-sm text-gray-700">Hazmat</span>
+                <input type="checkbox" name="hazmat" checked={formData.hazmat} onChange={handleChange} className="rounded border-gray-300 dark:border-purple-750 dark:bg-purple-850" />
+                <span className="text-sm text-gray-700 dark:text-purple-300">Hazmat</span>
               </label>
             </div>
           </CardContent>
@@ -195,7 +195,7 @@ export default function NewLoadPage() {
         {/* Pricing */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Pricing</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-purple-100">Pricing</h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
@@ -210,13 +210,13 @@ export default function NewLoadPage() {
               placeholder="1500.00"
             />
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Special Instructions</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-purple-300 mb-1">Special Instructions</label>
               <textarea
                 name="special_instructions"
                 value={formData.special_instructions}
                 onChange={handleChange}
                 rows={2}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="block w-full rounded-lg border border-gray-300 dark:border-purple-750 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-purple-850 dark:text-purple-100 dark:focus:ring-purple-500 dark:focus:border-purple-500 dark:placeholder-purple-400"
                 placeholder="Any special requirements..."
               />
             </div>

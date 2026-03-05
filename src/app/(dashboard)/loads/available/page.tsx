@@ -72,17 +72,17 @@ export default function AvailableLoadsPage() {
   if (user.role !== "dispatcher") {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <p className="text-gray-500">Only dispatchers can browse available loads.</p>
+        <p className="text-gray-500 dark:text-purple-400">Only dispatchers can browse available loads.</p>
       </div>
     );
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Available Loads</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100 mb-6">Available Loads</h1>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 mb-6">
+      <div className="bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 p-4 mb-6">
         <div className="flex flex-wrap gap-4 items-end">
           <Input
             id="origin_state"
@@ -139,7 +139,7 @@ export default function AvailableLoadsPage() {
         </div>
       ) : (
         <div className="text-center py-16">
-          <p className="text-gray-500">No available loads matching your criteria</p>
+          <p className="text-gray-500 dark:text-purple-400">No available loads matching your criteria</p>
         </div>
       )}
     </div>

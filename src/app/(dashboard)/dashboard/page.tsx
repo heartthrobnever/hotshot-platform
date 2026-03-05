@@ -62,32 +62,32 @@ export default function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100">
           Welcome back, {user.first_name}
         </h1>
-        <p className="text-gray-500 mt-1 capitalize">{user.role} Dashboard</p>
+        <p className="text-gray-500 dark:text-purple-400 mt-1 capitalize">{user.role} Dashboard</p>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <Card>
           <CardContent>
-            <p className="text-sm text-gray-500">Active Loads</p>
-            <p className="text-3xl font-bold text-gray-900 mt-1">
+            <p className="text-sm text-gray-500 dark:text-purple-400">Active Loads</p>
+            <p className="text-3xl font-bold text-gray-900 dark:text-purple-100 mt-1">
               {loads.filter((l) => !["completed", "cancelled", "draft"].includes(l.status)).length}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent>
-            <p className="text-sm text-gray-500">Unread Messages</p>
-            <p className="text-3xl font-bold text-gray-900 mt-1">{unreadCount}</p>
+            <p className="text-sm text-gray-500 dark:text-purple-400">Unread Messages</p>
+            <p className="text-3xl font-bold text-gray-900 dark:text-purple-100 mt-1">{unreadCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent>
-            <p className="text-sm text-gray-500">Total Loads</p>
-            <p className="text-3xl font-bold text-gray-900 mt-1">{loads.length}</p>
+            <p className="text-sm text-gray-500 dark:text-purple-400">Total Loads</p>
+            <p className="text-3xl font-bold text-gray-900 dark:text-purple-100 mt-1">{loads.length}</p>
           </CardContent>
         </Card>
       </div>
@@ -97,23 +97,23 @@ export default function DashboardPage() {
         {user.role === "shipper" && (
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold">Quick Actions</h2>
+              <h2 className="text-lg font-semibold dark:text-purple-100">Quick Actions</h2>
             </CardHeader>
             <CardContent className="space-y-3">
               <Link
                 href="/loads/new"
-                className="flex items-center justify-between p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-blue-50 dark:bg-purple-800 rounded-lg hover:bg-blue-100 dark:hover:bg-purple-750 transition-colors"
               >
-                <span className="font-medium text-blue-700">Post a New Load</span>
+                <span className="font-medium text-blue-700 dark:text-purple-200">Post a New Load</span>
                 <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
               </Link>
               <Link
                 href="/loads"
-                className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-purple-850 rounded-lg hover:bg-gray-100 dark:hover:bg-purple-800 transition-colors"
               >
-                <span className="font-medium text-gray-700">View My Loads</span>
+                <span className="font-medium text-gray-700 dark:text-purple-200">View My Loads</span>
                 <svg className="w-5 h-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
@@ -125,23 +125,23 @@ export default function DashboardPage() {
         {user.role === "dispatcher" && (
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold">Quick Actions</h2>
+              <h2 className="text-lg font-semibold dark:text-purple-100">Quick Actions</h2>
             </CardHeader>
             <CardContent className="space-y-3">
               <Link
                 href="/loads/available"
-                className="flex items-center justify-between p-3 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-green-50 dark:bg-purple-800 rounded-lg hover:bg-green-100 dark:hover:bg-purple-750 transition-colors"
               >
-                <span className="font-medium text-green-700">Browse Available Loads</span>
+                <span className="font-medium text-green-700 dark:text-purple-200">Browse Available Loads</span>
                 <svg className="w-5 h-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </Link>
               <Link
                 href="/loads"
-                className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-purple-850 rounded-lg hover:bg-gray-100 dark:hover:bg-purple-800 transition-colors"
               >
-                <span className="font-medium text-gray-700">Company Loads</span>
+                <span className="font-medium text-gray-700 dark:text-purple-200">Company Loads</span>
                 <svg className="w-5 h-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
@@ -153,14 +153,14 @@ export default function DashboardPage() {
         {user.role === "driver" && (
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold">Quick Actions</h2>
+              <h2 className="text-lg font-semibold dark:text-purple-100">Quick Actions</h2>
             </CardHeader>
             <CardContent className="space-y-3">
               <Link
                 href="/loads"
-                className="flex items-center justify-between p-3 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-orange-50 dark:bg-purple-800 rounded-lg hover:bg-orange-100 dark:hover:bg-purple-750 transition-colors"
               >
-                <span className="font-medium text-orange-700">View Assigned Loads</span>
+                <span className="font-medium text-orange-700 dark:text-purple-200">View Assigned Loads</span>
                 <svg className="w-5 h-5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
@@ -171,15 +171,15 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold">Messages</h2>
+            <h2 className="text-lg font-semibold dark:text-purple-100">Messages</h2>
           </CardHeader>
           <CardContent>
             {unreadCount > 0 ? (
               <Link
                 href="/messages"
-                className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors"
+                className="flex items-center justify-between p-3 bg-yellow-50 dark:bg-purple-800 rounded-lg hover:bg-yellow-100 dark:hover:bg-purple-750 transition-colors"
               >
-                <span className="font-medium text-yellow-700">
+                <span className="font-medium text-yellow-700 dark:text-purple-200">
                   {unreadCount} unread message{unreadCount !== 1 ? "s" : ""}
                 </span>
                 <svg className="w-5 h-5 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -187,7 +187,7 @@ export default function DashboardPage() {
                 </svg>
               </Link>
             ) : (
-              <p className="text-gray-500 text-sm">No unread messages</p>
+              <p className="text-gray-500 dark:text-purple-400 text-sm">No unread messages</p>
             )}
           </CardContent>
         </Card>
@@ -196,7 +196,7 @@ export default function DashboardPage() {
       {/* Recent Loads */}
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Recent Loads</h2>
+          <h2 className="text-lg font-semibold dark:text-purple-100">Recent Loads</h2>
         </CardHeader>
         <CardContent>
           {loadingData ? (
@@ -210,15 +210,15 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 text-sm text-center py-8">
+            <p className="text-gray-500 dark:text-purple-400 text-sm text-center py-8">
               No loads yet.{" "}
               {user.role === "shipper" && (
-                <Link href="/loads/new" className="text-blue-600 hover:underline">
+                <Link href="/loads/new" className="text-blue-600 dark:text-purple-400 hover:underline">
                   Post your first load
                 </Link>
               )}
               {user.role === "dispatcher" && (
-                <Link href="/loads/available" className="text-blue-600 hover:underline">
+                <Link href="/loads/available" className="text-blue-600 dark:text-purple-400 hover:underline">
                   Browse available loads
                 </Link>
               )}

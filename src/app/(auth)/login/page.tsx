@@ -33,12 +33,12 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-[80vh] items-center justify-center px-4">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-          <h1 className="text-2xl font-bold text-gray-900">Welcome back</h1>
-          <p className="mt-2 text-sm text-gray-600">Sign in to your Hotshot account</p>
+        <div className="bg-white dark:bg-purple-900 rounded-2xl shadow-sm border border-gray-200 dark:border-purple-800 p-8">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100">Welcome back</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-purple-300">Sign in to your Hotshot account</p>
 
           {error && (
-            <div className="mt-4 bg-red-50 text-red-700 px-4 py-3 rounded-lg text-sm">
+            <div className="mt-4 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg text-sm">
               {error}
             </div>
           )}
@@ -69,9 +69,9 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-600">
+          <p className="mt-6 text-center text-sm text-gray-600 dark:text-purple-300">
             Don&apos;t have an account?{" "}
-            <Link href="/register" className="text-blue-600 hover:text-blue-700 font-medium">
+            <Link href="/register" className="text-blue-600 hover:text-blue-700 dark:text-purple-400 dark:hover:text-purple-300 font-medium">
               Register
             </Link>
           </p>

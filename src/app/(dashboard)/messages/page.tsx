@@ -46,7 +46,7 @@ export default function MessagesPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Messages</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100 mb-6">Messages</h1>
 
       {loading ? (
         <div className="flex justify-center py-16">
@@ -59,14 +59,14 @@ export default function MessagesPage() {
               <CardContent>
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-gray-900">{msg.content}</p>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-sm text-gray-900 dark:text-purple-100">{msg.content}</p>
+                    <p className="text-xs text-gray-500 dark:text-purple-400 mt-1">
                       Load: {msg.load_id} &middot;{" "}
                       {new Date(msg.created_at).toLocaleString()}
                     </p>
                   </div>
                   {!msg.is_read && (
-                    <span className="inline-block w-2 h-2 bg-blue-600 rounded-full mt-2" />
+                    <span className="inline-block w-2 h-2 bg-blue-600 dark:bg-purple-400 rounded-full mt-2" />
                   )}
                 </div>
               </CardContent>
@@ -76,7 +76,7 @@ export default function MessagesPage() {
       ) : (
         <Card>
           <CardHeader>
-            <p className="text-gray-500 text-center">No unread messages</p>
+            <p className="text-gray-500 dark:text-purple-400 text-center">No unread messages</p>
           </CardHeader>
         </Card>
       )}

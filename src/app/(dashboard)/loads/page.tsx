@@ -64,7 +64,7 @@ export default function LoadsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100">{title}</h1>
         {user.role === "shipper" && (
           <Button onClick={() => router.push("/loads/new")}>Post New Load</Button>
         )}
@@ -80,8 +80,8 @@ export default function LoadsPage() {
                 onClick={() => setStatusFilter(status)}
                 className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
                   statusFilter === status
-                    ? "bg-blue-600 text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? "bg-blue-600 text-white dark:bg-purple-600"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-purple-800 dark:text-purple-300 dark:hover:bg-purple-750"
                 }`}
               >
                 {status ? status.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()) : "All"}
@@ -103,7 +103,7 @@ export default function LoadsPage() {
         </div>
       ) : (
         <div className="text-center py-16">
-          <p className="text-gray-500">No loads found</p>
+          <p className="text-gray-500 dark:text-purple-400">No loads found</p>
         </div>
       )}
     </div>

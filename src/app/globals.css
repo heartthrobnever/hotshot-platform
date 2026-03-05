@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: #ffffff;
   --color-foreground: #171717;
@@ -7,10 +9,20 @@
     "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
+  /* Royal purple dark mode palette */
+  --color-purple-950: #1a0e2e;
+  --color-purple-900: #231540;
+  --color-purple-850: #2d1f4e;
+  --color-purple-800: #3b2d5c;
+  --color-purple-750: #4a3a6b;
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 @keyframes driveRight {

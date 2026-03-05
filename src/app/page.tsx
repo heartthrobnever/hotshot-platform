@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import TruckBackground from "@/components/ui/truck-background";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -26,8 +27,9 @@ export default function Home() {
   return (
     <div className="min-h-[80vh]">
       {/* Hero Section */}
-      <div className="bg-gradient-to-br from-blue-600 to-blue-800 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+      <div className="relative bg-gradient-to-br from-blue-600 to-blue-800 text-white">
+        <TruckBackground />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
           <div className="max-w-3xl">
             <h1 className="text-4xl sm:text-5xl font-bold leading-tight">
               Direct Freight Marketplace

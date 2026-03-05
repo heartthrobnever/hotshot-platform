@@ -12,3 +12,53 @@
 body {
   font-family: var(--font-sans);
 }
+
+@keyframes driveRight {
+  from {
+    transform: translateX(-150px);
+  }
+  to {
+    transform: translateX(calc(100vw + 150px));
+  }
+}
+
+@keyframes driveLeft {
+  from {
+    transform: translateX(calc(100vw + 150px));
+  }
+  to {
+    transform: translateX(-150px);
+  }
+}
+
+@keyframes roadScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-80px);
+  }
+}
+
+@keyframes smokePuff {
+  0% {
+    opacity: 0.1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-20px, -15px) scale(2);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) translateX(0);
+    opacity: 0.05;
+  }
+  50% {
+    transform: translateY(-30px) translateX(20px);
+    opacity: 0.1;
+  }
+}

@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npx tsx scripts/dev-banner.ts && next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:reset": "npx tsx scripts/db-reset.ts"
+    "db:reset": "npx tsx scripts/db-reset.ts",
+    "kill-port": "npx kill-port 3000",
+    "commands": "npx tsx scripts/dev-banner.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

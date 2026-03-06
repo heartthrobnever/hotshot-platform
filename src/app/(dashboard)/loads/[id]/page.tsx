@@ -28,6 +28,7 @@ export default function LoadDetailPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [selectedDriver, setSelectedDriver] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
   const [estimate, setEstimate] = useState<LoadEstimate | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -90,6 +91,38 @@ export default function LoadDetailPage() {
       setError(err instanceof Error ? err.message : "Failed to assign driver");
     } finally {
       setAssigning(false);
+    }
+  };
+
+  const handleAccept = async () => {
+    if (!load) return;
+    setActionLoading(true);
+    setError("");
+    try {
+      await apiClient.acceptLoad(load.id);
+      setSuccess("Load accepted!");
+      const updated = await apiClient.getLoad(load.id) as Load;
+      setLoad(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to accept load");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleStatusUpdate = async (newStatus: string) => {
+    if (!load) return;
+    setActionLoading(true);
+    setError("");
+    try {
+      await apiClient.updateLoadStatus({ load_id: load.id, status: newStatus });
+      setSuccess(`Status updated to ${newStatus.replace("_", " ")}`);
+      const updated = await apiClient.getLoad(load.id) as Load;
+      setLoad(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -240,12 +273,74 @@ export default function LoadDetailPage() {
         </div>
       )}
 
-      {/* Driver assignment info - for already assigned loads */}
-      {load.status === "assigned" && load.driver_id && (
-        <div className="bg-green-50 dark:bg-green-900/20 rounded-xl border border-green-200 dark:border-green-800 p-6">
-          <h2 className="font-semibold text-green-800 dark:text-green-200">Driver Assigned</h2>
-          <p className="text-sm text-green-700 dark:text-green-300 mt-1">
-            This load has been assigned and is awaiting driver acceptance.
+      {/* Driver Actions */}
+      {user?.role === "driver" && (
+        <div className="bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 p-6 space-y-4">
+          <h2 className="font-semibold text-gray-900 dark:text-purple-100">Driver Actions</h2>
+
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {success && <p className="text-sm text-green-600 dark:text-green-400">{success}</p>}
+
+          {load.status === "assigned" && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600 dark:text-purple-300">
+                This load has been assigned to you. Accept it to confirm you&apos;ll handle it.
+              </p>
+              <Button onClick={handleAccept} loading={actionLoading}>
+                Accept Load
+              </Button>
+            </div>
+          )}
+
+          {load.status === "accepted" && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600 dark:text-purple-300">
+                Ready to pick up? Mark as picked up when you arrive at the origin.
+              </p>
+              <Button onClick={() => handleStatusUpdate("picked_up")} loading={actionLoading}>
+                Mark Picked Up
+              </Button>
+            </div>
+          )}
+
+          {load.status === "picked_up" && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600 dark:text-purple-300">
+                On the road? Mark as in transit.
+              </p>
+              <Button onClick={() => handleStatusUpdate("in_transit")} loading={actionLoading}>
+                Mark In Transit
+              </Button>
+            </div>
+          )}
+
+          {load.status === "in_transit" && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600 dark:text-purple-300">
+                Arrived at destination? Mark as delivered.
+              </p>
+              <Button onClick={() => handleStatusUpdate("delivered")} loading={actionLoading}>
+                Mark Delivered
+              </Button>
+            </div>
+          )}
+
+          {load.status === "delivered" && (
+            <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4">
+              <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                Load delivered. Nice work!
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Dispatcher view - waiting on driver */}
+      {user?.role === "dispatcher" && load.status === "assigned" && (
+        <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-800 p-6">
+          <h2 className="font-semibold text-yellow-800 dark:text-yellow-200">Awaiting Driver</h2>
+          <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
+            This load has been assigned and is waiting for the driver to accept.
           </p>
         </div>
       )}

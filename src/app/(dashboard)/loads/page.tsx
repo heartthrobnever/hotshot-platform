@@ -15,6 +15,7 @@ export default function LoadsPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [posting, setPosting] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -56,6 +57,18 @@ export default function LoadsPage() {
       // Handle error
     } finally {
       setPosting(null);
+    }
+  };
+
+  const handleAccept = async (loadId: string) => {
+    setAccepting(loadId);
+    try {
+      await apiClient.acceptLoad(loadId);
+      await fetchLoads();
+    } catch {
+      // Handle error
+    } finally {
+      setAccepting(null);
     }
   };
 
@@ -130,6 +143,21 @@ export default function LoadsPage() {
                     onClick={() => router.push(`/loads/${load.id}`)}
                   >
                     Assign Driver
+                  </Button>
+                ) : user.role === "driver" && load.status === "assigned" ? (
+                  <Button
+                    size="sm"
+                    loading={accepting === load.id}
+                    onClick={() => handleAccept(load.id)}
+                  >
+                    Accept Load
+                  </Button>
+                ) : user.role === "driver" && load.status === "accepted" ? (
+                  <Button
+                    size="sm"
+                    onClick={() => router.push(`/loads/${load.id}`)}
+                  >
+                    Start Pickup
                   </Button>
                 ) : undefined
               }

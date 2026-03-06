@@ -204,6 +204,31 @@ class ApiClient {
     });
   }
 
+  // Profitability
+  async getLoadEstimate(loadId: string, vehicleId?: string) {
+    const params = new URLSearchParams({ load_id: loadId });
+    if (vehicleId) params.set("vehicle_id", vehicleId);
+    return this.request<{
+      load_id: string;
+      reference_number: string;
+      origin: string;
+      destination: string;
+      rate_offered: number;
+      platform_fee: number;
+      net_revenue: number;
+      fuel_gallons_needed: number;
+      avg_fuel_price: number;
+      fuel_cost: number;
+      rate_per_mile: number;
+      cost_per_mile: number;
+      profit_per_mile: number;
+      estimated_profit: number;
+      profit_margin_percent: number;
+      fuel_stops_needed: number;
+      range_per_tank_miles: number;
+    }>(`/loads/estimate?${params.toString()}`);
+  }
+
   // Messages
   async sendMessage(loadId: string, content: string) {
     return this.request("/messages", {

@@ -4,13 +4,27 @@ import { LOAD_STATUS_LABELS, LOAD_STATUS_COLORS } from "@/lib/constants";
 import Badge from "@/components/ui/badge";
 import type { Load } from "@/types/database";
 
+export interface LoadEstimate {
+  fuel_cost: number;
+  fuel_gallons_needed: number;
+  avg_fuel_price: number;
+  estimated_profit: number;
+  profit_margin_percent: number;
+  platform_fee: number;
+  cost_per_mile: number;
+  profit_per_mile: number;
+  fuel_stops_needed: number;
+  range_per_tank_miles: number;
+}
+
 interface LoadCardProps {
   load: Load;
   onClick?: () => void;
   actions?: React.ReactNode;
+  estimate?: LoadEstimate | null;
 }
 
-export default function LoadCard({ load, onClick, actions }: LoadCardProps) {
+export default function LoadCard({ load, onClick, actions, estimate }: LoadCardProps) {
   return (
     <div
       className={`bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 shadow-sm px-6 py-4 space-y-3 ${
@@ -65,6 +79,59 @@ export default function LoadCard({ load, onClick, actions }: LoadCardProps) {
           <> &middot; Delivery: {new Date(load.delivery_date).toLocaleDateString()}</>
         )}
       </div>
+
+      {/* Profitability Estimate */}
+      {estimate && (
+        <div className="border-t border-gray-100 dark:border-purple-800 pt-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-purple-400">
+              Route Estimate
+            </span>
+            <span
+              className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                estimate.estimated_profit > 0
+                  ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                  : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+              }`}
+            >
+              {estimate.estimated_profit > 0 ? "+" : ""}${estimate.estimated_profit.toLocaleString()} profit
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <p className="text-gray-500 dark:text-purple-400">Fuel Cost</p>
+              <p className="font-medium text-gray-900 dark:text-purple-100">
+                ${estimate.fuel_cost.toLocaleString()}
+              </p>
+              <p className="text-gray-400 dark:text-purple-500">
+                {estimate.fuel_gallons_needed} gal @ ${estimate.avg_fuel_price}/gal
+              </p>
+            </div>
+            <div>
+              <p className="text-gray-500 dark:text-purple-400">Platform Fee</p>
+              <p className="font-medium text-gray-900 dark:text-purple-100">
+                ${estimate.platform_fee.toLocaleString()}
+              </p>
+              <p className="text-gray-400 dark:text-purple-500">6% of rate</p>
+            </div>
+            <div>
+              <p className="text-gray-500 dark:text-purple-400">Profit/Mile</p>
+              <p className={`font-medium ${estimate.profit_per_mile > 0 ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                ${estimate.profit_per_mile.toFixed(2)}/mi
+              </p>
+              <p className="text-gray-400 dark:text-purple-500">
+                {estimate.profit_margin_percent}% margin
+              </p>
+            </div>
+          </div>
+          {estimate.fuel_stops_needed > 0 && (
+            <p className="text-xs text-gray-500 dark:text-purple-400">
+              {estimate.fuel_stops_needed} fuel stop{estimate.fuel_stops_needed > 1 ? "s" : ""} needed
+              (range: {estimate.range_per_tank_miles} mi/tank)
+            </p>
+          )}
+        </div>
+      )}
 
       {actions && (
         <div className="flex space-x-2 pt-2 border-t border-gray-100 dark:border-purple-800" onClick={(e) => e.stopPropagation()}>

@@ -1,7 +1,8 @@
 const commands = [
   ["npm run dev", "Start development server"],
   ["npm run db:reset", "Wipe all database data (users, loads, etc.)"],
-  ["npm run db:seed", "Seed database with test data"],
+  ["npm run db:seed", "Seed database with mock users, loads, fuel prices"],
+  ["npm run db:fresh", "Reset + seed in one command"],
   ["npm run kill-port", "Kill process on port 3000"],
   ["npm run build", "Build for production"],
   ["npm run lint", "Run ESLint"],

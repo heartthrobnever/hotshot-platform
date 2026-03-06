@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:reset": "npx tsx scripts/db-reset.ts",
+    "db:seed": "npx tsx scripts/db-seed.ts",
+    "db:fresh": "npx tsx scripts/db-reset.ts && npx tsx scripts/db-seed.ts",
     "kill-port": "npx kill-port 3000",
     "commands": "npx tsx scripts/dev-banner.ts"
   },

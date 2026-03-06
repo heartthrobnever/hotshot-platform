@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-context";
 import { apiClient } from "@/lib/api-client";
 import LoadCard from "@/components/loads/load-card";
+import type { LoadEstimate } from "@/components/loads/load-card";
 import Button from "@/components/ui/button";
 import Input from "@/components/ui/input";
 import type { Load } from "@/types/database";
@@ -15,6 +16,8 @@ export default function AvailableLoadsPage() {
   const [loads, setLoads] = useState<Load[]>([]);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState<string | null>(null);
+  const [estimates, setEstimates] = useState<Record<string, LoadEstimate>>({});
+  const [showEstimates, setShowEstimates] = useState(true);
   const [filters, setFilters] = useState({
     origin_state: "",
     dest_state: "",
@@ -27,6 +30,21 @@ export default function AvailableLoadsPage() {
     }
   }, [user, authLoading, router]);
 
+  const fetchEstimates = async (loadsToEstimate: Load[]) => {
+    const results: Record<string, LoadEstimate> = {};
+    await Promise.all(
+      loadsToEstimate.map(async (load) => {
+        try {
+          const est = await apiClient.getLoadEstimate(load.id);
+          results[load.id] = est;
+        } catch {
+          // Skip failed estimates
+        }
+      })
+    );
+    setEstimates(results);
+  };
+
   const fetchLoads = async () => {
     setLoading(true);
     try {
@@ -36,6 +54,11 @@ export default function AvailableLoadsPage() {
         min_rate: filters.min_rate ? parseFloat(filters.min_rate) : undefined,
       });
       setLoads(data);
+
+      // Fetch estimates for all loads in parallel
+      if (showEstimates) {
+        fetchEstimates(data);
+      }
     } catch {
       // API may not be connected
     } finally {
@@ -54,6 +77,9 @@ export default function AvailableLoadsPage() {
     try {
       await apiClient.claimLoad(loadId);
       setLoads(loads.filter((l) => l.id !== loadId));
+      const newEstimates = { ...estimates };
+      delete newEstimates[loadId];
+      setEstimates(newEstimates);
     } catch {
       // Handle error
     } finally {
@@ -79,7 +105,19 @@ export default function AvailableLoadsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100 mb-6">Available Loads</h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-purple-100">Available Loads</h1>
+        <button
+          onClick={() => setShowEstimates(!showEstimates)}
+          className={`text-sm px-3 py-1.5 rounded-full font-medium transition-colors ${
+            showEstimates
+              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+              : "bg-gray-100 text-gray-600 dark:bg-purple-800 dark:text-purple-300"
+          }`}
+        >
+          {showEstimates ? "Estimates ON" : "Estimates OFF"}
+        </button>
+      </div>
 
       {/* Filters */}
       <div className="bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 p-4 mb-6">
@@ -125,6 +163,7 @@ export default function AvailableLoadsPage() {
             <LoadCard
               key={load.id}
               load={load}
+              estimate={showEstimates ? estimates[load.id] || null : null}
               actions={
                 <Button
                   size="sm"

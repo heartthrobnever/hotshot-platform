@@ -14,6 +14,7 @@ export default function LoadsPage() {
   const [loads, setLoads] = useState<Load[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
+  const [posting, setPosting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -21,30 +22,42 @@ export default function LoadsPage() {
     }
   }, [user, authLoading, router]);
 
-  useEffect(() => {
+  const fetchLoads = async () => {
     if (!user) return;
-
-    const fetchLoads = async () => {
-      setLoading(true);
-      try {
-        let data: Load[] = [];
-        if (user.role === "shipper") {
-          data = await apiClient.getMyLoads(statusFilter || undefined);
-        } else if (user.role === "dispatcher") {
-          data = await apiClient.getCompanyLoads(statusFilter || undefined);
-        } else if (user.role === "driver") {
-          data = await apiClient.getAssignedLoads();
-        }
-        setLoads(data);
-      } catch {
-        // API may not be connected
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    try {
+      let data: Load[] = [];
+      if (user.role === "shipper") {
+        data = await apiClient.getMyLoads(statusFilter || undefined);
+      } else if (user.role === "dispatcher") {
+        data = await apiClient.getCompanyLoads(statusFilter || undefined);
+      } else if (user.role === "driver") {
+        data = await apiClient.getAssignedLoads();
       }
-    };
+      setLoads(data);
+    } catch {
+      // API may not be connected
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchLoads();
   }, [user, statusFilter]);
+
+  const handlePost = async (loadId: string) => {
+    setPosting(loadId);
+    try {
+      await apiClient.postLoad(loadId);
+      // Refresh loads list
+      await fetchLoads();
+    } catch {
+      // Handle error
+    } finally {
+      setPosting(null);
+    }
+  };
 
   if (authLoading || !user) {
     return (
@@ -98,7 +111,29 @@ export default function LoadsPage() {
       ) : loads.length > 0 ? (
         <div className="grid gap-4">
           {loads.map((load) => (
-            <LoadCard key={load.id} load={load} />
+            <LoadCard
+              key={load.id}
+              load={load}
+              onClick={() => router.push(`/loads/${load.id}`)}
+              actions={
+                user.role === "shipper" && load.status === "draft" ? (
+                  <Button
+                    size="sm"
+                    loading={posting === load.id}
+                    onClick={() => handlePost(load.id)}
+                  >
+                    Post Load
+                  </Button>
+                ) : user.role === "dispatcher" && load.status === "claimed" ? (
+                  <Button
+                    size="sm"
+                    onClick={() => router.push(`/loads/${load.id}`)}
+                  >
+                    Assign Driver
+                  </Button>
+                ) : undefined
+              }
+            />
           ))}
         </div>
       ) : (

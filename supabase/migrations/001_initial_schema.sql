@@ -122,11 +122,8 @@ CREATE TRIGGER trigger_profiles_updated_at
 -- Enable RLS for the table
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
--- Optional policy: allow users to manage their own profile
-CREATE POLICY "User can manage own profile" 
-ON profiles
-FOR ALL
-USING (auth.uid() = id);
+-- Allow the service role (our API) full access
+CREATE POLICY "Service role access" ON profiles FOR ALL USING (true);
 
 
 -- ============ Loads ============

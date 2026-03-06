@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 
-const supabase = createClient();
-
 type Profile = {
   id: string;
   first_name: string;
@@ -15,6 +13,18 @@ type Profile = {
   avatar_url?: string | null;
   bio?: string | null;
 };
+
+async function fetchWithAuth(path: string, options: RequestInit = {}) {
+  const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return fetch(path, { ...options, headers });
+}
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -27,53 +37,25 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!user) return;
 
-    const fetchOrCreateProfile = async () => {
-      // Try fetching profile
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single();
-
-      if (error && error.code !== "PGRST116") {
-        console.error("Supabase fetch error:", error);
-        setLoading(false);
-        return;
-      }
-
-      if (!data) {
-        // If no profile exists, create one
-        const { data: newData, error: insertError } = await supabase
-          .from("profiles")
-          .insert([
-            {
-              id: user.id,
-              first_name: user.first_name,
-              last_name: user.last_name,
-              email: user.email,
-              role: user.role,
-            },
-          ])
-          .select()
-          .single();
-
-        if (insertError) {
-          console.error("Failed to create profile:", insertError);
+    const fetchProfile = async () => {
+      try {
+        const res = await fetchWithAuth("/api/users/profile");
+        if (res.ok) {
+          const data = await res.json();
+          setProfile(data);
+          setBio(data.bio || "");
+          setAvatarUrl(data.avatar_url || "");
         } else {
-          setProfile(newData);
-          setBio(newData.bio || "");
-          setAvatarUrl(newData.avatar_url || "");
+          console.error("Failed to fetch profile:", await res.text());
         }
-      } else {
-        setProfile(data);
-        setBio(data.bio || "");
-        setAvatarUrl(data.avatar_url || "");
+      } catch (err) {
+        console.error("Profile fetch error:", err);
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     };
 
-    fetchOrCreateProfile();
+    fetchProfile();
   }, [user]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -86,7 +68,8 @@ export default function ProfilePage() {
 
     setUploading(true);
 
-    // Upload to Supabase Storage
+    // Upload to Supabase Storage (storage doesn't use profiles RLS)
+    const supabase = createClient();
     const { error } = await supabase.storage
       .from("avatars")
       .upload(filePath, file, { upsert: true });
@@ -98,13 +81,14 @@ export default function ProfilePage() {
     }
 
     const { data } = supabase.storage.from("avatars").getPublicUrl(filePath);
-    setAvatarUrl(data.publicUrl);
+    const newAvatarUrl = data.publicUrl;
+    setAvatarUrl(newAvatarUrl);
 
-    // Update profile with new avatar URL
-    await supabase
-      .from("profiles")
-      .update({ avatar_url: data.publicUrl })
-      .eq("id", profile.id);
+    // Update profile via API
+    await fetchWithAuth("/api/users/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ avatar_url: newAvatarUrl }),
+    });
 
     setUploading(false);
   };
@@ -112,12 +96,14 @@ export default function ProfilePage() {
   const handleBioSave = async () => {
     if (!profile) return;
 
-    await supabase
-      .from("profiles")
-      .update({ bio })
-      .eq("id", profile.id);
+    const res = await fetchWithAuth("/api/users/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ bio }),
+    });
 
-    setProfile({ ...profile, bio });
+    if (res.ok) {
+      setProfile({ ...profile, bio });
+    }
   };
 
   if (loading) {
@@ -128,7 +114,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (!profile) return <p>Profile not foundd.</p>;
+  if (!profile) return <p>Profile not found.</p>;
 
   return (
     <div className="max-w-3xl mx-auto py-8 space-y-6">

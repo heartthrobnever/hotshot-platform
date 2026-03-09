@@ -8,20 +8,49 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- ============ Enums ============
 
-CREATE TYPE user_role AS ENUM ('admin', 'shipper', 'dispatcher', 'driver');
-CREATE TYPE load_status AS ENUM (
-  'draft', 'posted', 'claimed', 'assigned', 'accepted',
-  'picked_up', 'in_transit', 'delivered', 'completed', 'cancelled'
-);
-CREATE TYPE trailer_type AS ENUM (
-  'flatbed', 'gooseneck', 'lowboy', 'step_deck', 'enclosed', 'reefer'
-);
-CREATE TYPE fuel_type AS ENUM ('diesel', 'regular', 'midgrade', 'premium');
-CREATE TYPE company_type AS ENUM ('shipper', 'trucking');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_role') THEN
+    CREATE TYPE user_role AS ENUM ('admin', 'shipper', 'dispatcher', 'driver');
+  END IF;
+END$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'load_status') THEN
+    CREATE TYPE load_status AS ENUM (
+      'draft', 'posted', 'claimed', 'assigned', 'accepted',
+      'picked_up', 'in_transit', 'delivered', 'completed', 'cancelled'
+    );
+  END IF;
+END$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'trailer_type') THEN
+    CREATE TYPE trailer_type AS ENUM (
+      'flatbed', 'gooseneck', 'lowboy', 'step_deck', 'enclosed', 'reefer'
+    );
+  END IF;
+END$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'fuel_type') THEN
+    CREATE TYPE fuel_type AS ENUM ('diesel', 'regular', 'midgrade', 'premium');
+  END IF;
+END$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'company_type') THEN
+    CREATE TYPE company_type AS ENUM ('shipper', 'trucking');
+  END IF;
+END$$;
 
 -- ============ Companies ============
 
-CREATE TABLE companies (
+CREATE TABLE IF NOT EXISTS companies (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name VARCHAR(255) NOT NULL,
   company_type company_type NOT NULL,
@@ -41,7 +70,7 @@ CREATE TABLE companies (
 
 -- ============ Users ============
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   email VARCHAR(255) UNIQUE NOT NULL,
   hashed_password VARCHAR(255) NOT NULL,
@@ -60,13 +89,13 @@ CREATE TABLE users (
   location_updated_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_users_company ON users(company_id);
-CREATE INDEX idx_users_role ON users(role);
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_company ON users(company_id);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 
 -- ============ Vehicles ============
 
-CREATE TABLE vehicles (
+CREATE TABLE IF NOT EXISTS vehicles (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   company_id UUID NOT NULL REFERENCES companies(id),
   name VARCHAR(100),
@@ -86,15 +115,24 @@ CREATE TABLE vehicles (
   is_active BOOLEAN DEFAULT TRUE
 );
 
-CREATE INDEX idx_vehicles_company ON vehicles(company_id);
+CREATE INDEX IF NOT EXISTS idx_vehicles_company ON vehicles(company_id);
 
 -- Add FK from users to vehicles now that vehicles table exists
-ALTER TABLE users
-  ADD CONSTRAINT fk_users_vehicle FOREIGN KEY (assigned_vehicle_id) REFERENCES vehicles(id);
-
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'fk_users_vehicle'
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT fk_users_vehicle FOREIGN KEY (assigned_vehicle_id) REFERENCES vehicles(id);
+  END IF;
+END
+$$;
 
 -- ============ Profiles ============
-CREATE TABLE profiles (
+CREATE TABLE IF NOT EXISTS profiles (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   first_name VARCHAR(100),
   last_name VARCHAR(100),
@@ -115,20 +153,43 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_profiles_updated_at
-  BEFORE UPDATE ON profiles
-  FOR EACH ROW EXECUTE FUNCTION update_profiles_updated_at();
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger
+    WHERE tgname = 'trigger_profiles_updated_at'
+  ) THEN
+    CREATE TRIGGER trigger_profiles_updated_at
+      BEFORE UPDATE ON profiles
+      FOR EACH ROW EXECUTE FUNCTION update_profiles_updated_at();
+  END IF;
+END
+$$;
 
 -- Enable RLS for the table
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
 -- Allow the service role (our API) full access
-CREATE POLICY "Service role access" ON profiles FOR ALL USING (true);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'profiles'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON profiles
+      FOR ALL
+      USING (true);
+  END IF;
+END
+$$;
 
 
 -- ============ Loads ============
 
-CREATE TABLE loads (
+CREATE TABLE IF NOT EXISTS loads (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   reference_number VARCHAR(50) UNIQUE NOT NULL,
   shipper_company_id UUID NOT NULL REFERENCES companies(id),
@@ -201,15 +262,15 @@ CREATE TABLE loads (
   completed_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_loads_reference ON loads(reference_number);
-CREATE INDEX idx_loads_status ON loads(status);
-CREATE INDEX idx_loads_shipper ON loads(shipper_company_id);
-CREATE INDEX idx_loads_trucking ON loads(trucking_company_id);
-CREATE INDEX idx_loads_driver ON loads(driver_id);
+CREATE INDEX IF NOT EXISTS idx_loads_reference ON loads(reference_number);
+CREATE INDEX IF NOT EXISTS idx_loads_status ON loads(status);
+CREATE INDEX IF NOT EXISTS idx_loads_shipper ON loads(shipper_company_id);
+CREATE INDEX IF NOT EXISTS idx_loads_trucking ON loads(trucking_company_id);
+CREATE INDEX IF NOT EXISTS idx_loads_driver ON loads(driver_id);
 
 -- ============ Load Status Updates ============
 
-CREATE TABLE load_status_updates (
+CREATE TABLE IF NOT EXISTS load_status_updates (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   load_id UUID NOT NULL REFERENCES loads(id),
   user_id UUID NOT NULL REFERENCES users(id),
@@ -220,11 +281,11 @@ CREATE TABLE load_status_updates (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_load_status_updates_load ON load_status_updates(load_id);
+CREATE INDEX IF NOT EXISTS idx_load_status_updates_load ON load_status_updates(load_id);
 
 -- ============ Messages ============
 
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   load_id UUID NOT NULL REFERENCES loads(id),
   sender_id UUID NOT NULL REFERENCES users(id),
@@ -233,12 +294,12 @@ CREATE TABLE messages (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_messages_load ON messages(load_id);
-CREATE INDEX idx_messages_sender ON messages(sender_id);
+CREATE INDEX IF NOT EXISTS idx_messages_load ON messages(load_id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
 
 -- ============ Fuel Prices ============
 
-CREATE TABLE fuel_prices (
+CREATE TABLE IF NOT EXISTS fuel_prices (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   state VARCHAR(10) NOT NULL,
   city VARCHAR(100),
@@ -249,11 +310,11 @@ CREATE TABLE fuel_prices (
   expires_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_fuel_prices_state ON fuel_prices(state);
+CREATE INDEX IF NOT EXISTS idx_fuel_prices_state ON fuel_prices(state);
 
 -- ============ Market Zones ============
 
-CREATE TABLE market_zones (
+CREATE TABLE IF NOT EXISTS market_zones (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   state VARCHAR(10) NOT NULL,
   city VARCHAR(100),
@@ -273,9 +334,19 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER update_companies_updated_at
-  BEFORE UPDATE ON companies
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger
+    WHERE tgname = 'update_companies_updated_at'
+  ) THEN
+    CREATE TRIGGER update_companies_updated_at
+      BEFORE UPDATE ON companies
+      FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+  END IF;
+END
+$$;
 
 -- ============ Row Level Security ============
 
@@ -291,11 +362,106 @@ ALTER TABLE market_zones ENABLE ROW LEVEL SECURITY;
 -- Allow the service role (our API) full access
 -- RLS policies are permissive for the service role key
 -- The API handles authorization logic in the route handlers
-CREATE POLICY "Service role access" ON companies FOR ALL USING (true);
-CREATE POLICY "Service role access" ON users FOR ALL USING (true);
-CREATE POLICY "Service role access" ON vehicles FOR ALL USING (true);
-CREATE POLICY "Service role access" ON loads FOR ALL USING (true);
-CREATE POLICY "Service role access" ON load_status_updates FOR ALL USING (true);
-CREATE POLICY "Service role access" ON messages FOR ALL USING (true);
-CREATE POLICY "Service role access" ON fuel_prices FOR ALL USING (true);
-CREATE POLICY "Service role access" ON market_zones FOR ALL USING (true);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'companies'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON companies FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'users'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON users FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'vehicles'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON vehicles FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'loads'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON loads FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'load_status_updates'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON load_status_updates FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'messages'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON messages FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'fuel_prices'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON fuel_prices FOR ALL USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policy
+    WHERE polname = 'Service role access'
+      AND polrelid = 'market_zones'::regclass
+  ) THEN
+    CREATE POLICY "Service role access" ON market_zones FOR ALL USING (true);
+  END IF;
+END
+$$;

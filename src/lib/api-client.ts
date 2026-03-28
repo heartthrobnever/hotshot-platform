@@ -244,6 +244,25 @@ class ApiClient {
   async getUnreadMessages() {
     return this.request<Message[]>("/messages/unread");
   }
+
+  async getConversations() {
+    return this.request<
+      Array<{
+        load_id: string;
+        reference_number: string;
+        route: string;
+        status: string;
+        participants: string[];
+        unread_count: number;
+        last_message: {
+          content: string;
+          sender_name: string;
+          sender_role: string;
+          created_at: string;
+        } | null;
+      }>
+    >("/messages/conversations");
+  }
 }
 
 export const apiClient = new ApiClient();

@@ -105,6 +105,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Failed to fetch messages" }, { status: 500 });
   }
 
+  // Get sender info for all messages
+  const senderIds = [...new Set((messages || []).map((m) => m.sender_id))];
+  const senderMap: Record<string, { first_name: string; last_name: string; role: string }> = {};
+  if (senderIds.length > 0) {
+    const { data: senders } = await supabase
+      .from("users")
+      .select("id, first_name, last_name, role")
+      .in("id", senderIds);
+    if (senders) {
+      for (const s of senders) {
+        senderMap[s.id] = { first_name: s.first_name, last_name: s.last_name, role: s.role };
+      }
+    }
+  }
+
+  // Enrich messages with sender info
+  const enrichedMessages = (messages || []).map((msg) => ({
+    ...msg,
+    sender_name: senderMap[msg.sender_id]
+      ? `${senderMap[msg.sender_id].first_name} ${senderMap[msg.sender_id].last_name}`
+      : "Unknown",
+    sender_role: senderMap[msg.sender_id]?.role || "unknown",
+  }));
+
   // Mark as read
   await supabase
     .from("messages")
@@ -112,5 +136,5 @@ export async function GET(request: NextRequest) {
     .eq("load_id", loadId)
     .neq("sender_id", user.id);
 
-  return NextResponse.json(messages);
+  return NextResponse.json(enrichedMessages);
 }

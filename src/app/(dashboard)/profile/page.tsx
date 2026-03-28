@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-context";
-import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
   id: string;
@@ -110,32 +109,26 @@ export default function ProfilePage() {
     if (!e.target.files || !profile) return;
 
     const file = e.target.files[0];
-    const fileExt = file.name.split(".").pop();
-    const fileName = `${profile.id}.${fileExt}`;
-    const filePath = `avatars/${fileName}`;
-
     setUploading(true);
 
-    const supabase = createClient();
-    const { error } = await supabase.storage
-      .from("avatars")
-      .upload(filePath, file, { upsert: true });
+    const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+    const formData = new FormData();
+    formData.append("file", file);
 
-    if (error) {
-      console.error("Upload error:", error);
+    const res = await fetch("/api/users/avatar", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+
+    if (!res.ok) {
+      console.error("Upload error:", await res.text());
       setUploading(false);
       return;
     }
 
-    const { data } = supabase.storage.from("avatars").getPublicUrl(filePath);
-    const newAvatarUrl = data.publicUrl;
-    setAvatarUrl(newAvatarUrl);
-
-    await fetchWithAuth("/api/users/profile", {
-      method: "PATCH",
-      body: JSON.stringify({ avatar_url: newAvatarUrl }),
-    });
-
+    const { avatar_url } = await res.json();
+    setAvatarUrl(avatar_url);
     setUploading(false);
   };
 
@@ -238,7 +231,7 @@ export default function ProfilePage() {
       {/* Avatar */}
       <div className="flex items-center space-x-4">
         <img
-          src={avatarUrl || "/default-avatar.png"}
+          src={avatarUrl || "/default-avatar.svg"}
           alt="Avatar"
           className="w-24 h-24 rounded-full object-cover border"
         />

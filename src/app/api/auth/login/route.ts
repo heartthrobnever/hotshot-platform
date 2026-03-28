@@ -62,7 +62,8 @@ export async function POST(request: NextRequest) {
       ...tokens,
       user: userResponse,
     });
-  } catch {
+  } catch (error) {
+    console.error("Login error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

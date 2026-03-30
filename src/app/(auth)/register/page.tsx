@@ -7,6 +7,8 @@ import { useAuth } from "@/components/auth/auth-context";
 import Button from "@/components/ui/button";
 import Input from "@/components/ui/input";
 import Select from "@/components/ui/select";
+import { createCacheKey } from "next/dist/client/components/segment-cache/cache-key";
+import { createClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -22,12 +24,13 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
   const router = useRouter();
+  
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit1 = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
@@ -35,6 +38,44 @@ export default function RegisterPage() {
     try {
       await register(formData);
       router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+  
+    try {
+      const supabase = createClient();
+  
+      // Sign up user
+      const { data, error } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            first_name: formData.first_name,
+            last_name: formData.last_name,
+            phone: formData.phone,
+            role: formData.role,
+            company_name: formData.company_name || null,
+          },
+        },
+      });
+  
+      if (error) {
+        setError(error.message);
+        return;
+      }
+      alert(
+        "Account created! A verification email has been sent. Please check your inbox before logging in."
+      );
+      router.push("/login");
+  
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {

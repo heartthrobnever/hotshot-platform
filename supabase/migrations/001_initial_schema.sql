@@ -133,7 +133,7 @@ $$;
 
 -- ============ Profiles ============
 CREATE TABLE IF NOT EXISTS profiles (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   first_name VARCHAR(100),
   last_name VARCHAR(100),
   email VARCHAR(255),
@@ -142,6 +142,27 @@ CREATE TABLE IF NOT EXISTS profiles (
   bio TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS driver_verifications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+
+  -- CDL info
+  license_number TEXT,
+  expiration_date DATE,
+  issuing_state VARCHAR(50),
+
+  -- proof (from upload)
+  document_url TEXT,
+
+  -- workflow
+  status TEXT DEFAULT 'pending', -- pending, approved, rejected
+  reviewed_by UUID REFERENCES users(id),
+  reviewed_at TIMESTAMPTZ,
+  rejection_reason TEXT,
+
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Auto-update the updated_at timestamp
@@ -169,6 +190,7 @@ $$;
 
 -- Enable RLS for the table
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
 
 -- Allow the service role (our API) full access
 DO $$

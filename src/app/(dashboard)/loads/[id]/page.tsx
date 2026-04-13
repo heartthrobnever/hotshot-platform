@@ -23,6 +23,72 @@ const RouteMap = dynamic(() => import("@/components/maps/route-map"), {
   ),
 });
 
+// ── Vehicle type definitions ──────────────────────────────────────────────────
+// Speed multipliers are applied to the Google-calculated drive time to
+// approximate how each rig class differs from a standard passenger car routing.
+// Hotshot rigs are typically limited to 65–70 mph vs the 70–75 mph assumed by
+// Google Maps, and heavier rigs are slower on grades and in traffic.
+const VEHICLE_TYPES = [
+  {
+    id: "pickup",
+    label: "Pickup / 1-Ton",
+    shortLabel: "Pickup",
+    mult: 1.05,
+    mpg: 10,
+    desc: "Class 1–2, up to 10,000 lb GVWR",
+  },
+  {
+    id: "sprinter",
+    label: "Sprinter Van",
+    shortLabel: "Sprinter",
+    mult: 1.03,
+    mpg: 16,
+    desc: "Cargo van, up to 11,030 lb GVWR",
+  },
+  {
+    id: "flatbed",
+    label: "Flatbed",
+    shortLabel: "Flatbed",
+    mult: 1.10,
+    mpg: 8,
+    desc: "Class 3–4, flatbed trailer",
+  },
+  {
+    id: "gooseneck",
+    label: "Gooseneck",
+    shortLabel: "Gooseneck",
+    mult: 1.12,
+    mpg: 8,
+    desc: "Class 5–6, gooseneck trailer",
+  },
+  {
+    id: "box_truck",
+    label: "Box Truck",
+    shortLabel: "Box Truck",
+    mult: 1.13,
+    mpg: 8,
+    desc: "Class 5–6, up to 26,000 lb GVWR",
+  },
+  {
+    id: "lowboy",
+    label: "Lowboy",
+    shortLabel: "Lowboy",
+    mult: 1.25,
+    mpg: 6,
+    desc: "Class 7–8, heavy/oversized loads",
+  },
+] as const;
+
+type VehicleTypeId = (typeof VEHICLE_TYPES)[number]["id"];
+
+interface RouteData {
+  polyline: string;
+  distance_meters: number;
+  duration_seconds: number;
+  via: string[];
+  cached: boolean;
+}
+
 interface Driver {
   id: string;
   first_name: string;
@@ -31,10 +97,23 @@ interface Driver {
   phone?: string;
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function fmtDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h} hr`;
+  return `${h} hr ${m} min`;
+}
+
+// ── Page component ────────────────────────────────────────────────────────────
+
 export default function LoadDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+
   const [load, setLoad] = useState<Load | null>(null);
   const [loading, setLoading] = useState(true);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -44,6 +123,9 @@ export default function LoadDetailPage() {
   const [estimate, setEstimate] = useState<LoadEstimate | null>(null);
   const [originPoint, setOriginPoint] = useState<MapPoint | null>(null);
   const [destPoint, setDestPoint] = useState<MapPoint | null>(null);
+  const [routeData, setRouteData] = useState<RouteData | null>(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleTypeId>("flatbed");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -59,10 +141,9 @@ export default function LoadDetailPage() {
     const fetchLoad = async () => {
       setLoading(true);
       try {
-        const data = await apiClient.getLoad(id) as Load;
+        const data = (await apiClient.getLoad(id)) as Load;
         setLoad(data);
 
-        // Fetch estimate if dispatcher
         if (user.role === "dispatcher" && data.distance_miles) {
           try {
             const est = await apiClient.getLoadEstimate(id);
@@ -72,10 +153,9 @@ export default function LoadDetailPage() {
           }
         }
 
-        // Fetch drivers if dispatcher and load is claimed
         if (user.role === "dispatcher" && data.status === "claimed") {
           try {
-            const driverList = await apiClient.getDrivers() as Driver[];
+            const driverList = (await apiClient.getDrivers()) as Driver[];
             setDrivers(driverList);
           } catch {
             // Drivers fetch failed
@@ -91,9 +171,7 @@ export default function LoadDetailPage() {
     fetchLoad();
   }, [user, id]);
 
-  // Resolve origin/destination coordinates for the map. Uses the saved
-  // lat/lng when present, otherwise geocodes the address via the free
-  // Nominatim proxy.
+  // Resolve coordinates for the map via saved lat/lng or Nominatim geocoding.
   useEffect(() => {
     if (!load) return;
 
@@ -152,6 +230,38 @@ export default function LoadDetailPage() {
     };
   }, [load]);
 
+  // Fetch Google route data once we have coordinates.
+  useEffect(() => {
+    if (!load || !originPoint || !destPoint) return;
+
+    let cancelled = false;
+
+    const fetchRoute = async () => {
+      setRouteLoading(true);
+      try {
+        const data = await apiClient.getRoute(load.id, {
+          originLat: originPoint.lat,
+          originLng: originPoint.lng,
+          destLat:   destPoint.lat,
+          destLng:   destPoint.lng,
+        });
+        if (!cancelled) setRouteData(data);
+      } catch {
+        // Route data is non-critical — map will fall back to straight line
+      } finally {
+        if (!cancelled) setRouteLoading(false);
+      }
+    };
+
+    fetchRoute();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [load, originPoint, destPoint]);
+
+  // ── Actions ─────────────────────────────────────────────────────────────────
+
   const handleAssign = async () => {
     if (!selectedDriver || !load) return;
     setAssigning(true);
@@ -159,8 +269,7 @@ export default function LoadDetailPage() {
     try {
       await apiClient.assignDriver(load.id, selectedDriver);
       setSuccess("Driver assigned successfully!");
-      // Refresh load
-      const updated = await apiClient.getLoad(load.id) as Load;
+      const updated = (await apiClient.getLoad(load.id)) as Load;
       setLoad(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to assign driver");
@@ -176,7 +285,7 @@ export default function LoadDetailPage() {
     try {
       await apiClient.acceptLoad(load.id);
       setSuccess("Load accepted!");
-      const updated = await apiClient.getLoad(load.id) as Load;
+      const updated = (await apiClient.getLoad(load.id)) as Load;
       setLoad(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to accept load");
@@ -192,7 +301,7 @@ export default function LoadDetailPage() {
     try {
       await apiClient.updateLoadStatus({ load_id: load.id, status: newStatus });
       setSuccess(`Status updated to ${newStatus.replace("_", " ")}`);
-      const updated = await apiClient.getLoad(load.id) as Load;
+      const updated = (await apiClient.getLoad(load.id)) as Load;
       setLoad(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status");
@@ -200,6 +309,21 @@ export default function LoadDetailPage() {
       setActionLoading(false);
     }
   };
+
+  // ── Derived route values for the selected vehicle type ───────────────────────
+
+  const activeVehicle = VEHICLE_TYPES.find((v) => v.id === selectedVehicle)!;
+  const adjustedDuration =
+    routeData ? Math.round(routeData.duration_seconds * activeVehicle.mult) : null;
+  const distanceMiles = routeData
+    ? Math.round(routeData.distance_meters / 1609.34)
+    : load?.distance_miles ?? null;
+  const fuelStops =
+    distanceMiles != null
+      ? Math.max(0, Math.ceil(distanceMiles / (activeVehicle.mpg * 34)) - 1)
+      : null;
+
+  // ── Render ──────────────────────────────────────────────────────────────────
 
   if (authLoading || loading) {
     return (
@@ -230,7 +354,12 @@ export default function LoadDetailPage() {
             className="text-sm text-gray-500 dark:text-purple-400 hover:text-gray-700 dark:hover:text-purple-300 mb-2 flex items-center gap-1"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
             </svg>
             Back
           </button>
@@ -246,15 +375,128 @@ export default function LoadDetailPage() {
       {/* Load Card with estimate */}
       <LoadCard load={load} estimate={estimate} />
 
-      {/* Route Map */}
-      <div className="space-y-2">
+      {/* ── Route Map ─────────────────────────────────────────────────────── */}
+      <div className="space-y-3">
+        {/* Map header */}
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-gray-900 dark:text-purple-100">Route Map</h2>
-          <span className="text-xs text-gray-500 dark:text-purple-400">
-            Powered by OpenStreetMap
+          <span className="text-xs text-gray-400 dark:text-purple-500">
+            {routeData
+              ? routeData.cached
+                ? "Route · Google Maps (cached)"
+                : "Route · Google Maps"
+              : routeLoading
+              ? "Calculating route…"
+              : "Map · OpenStreetMap"}
           </span>
         </div>
-        <RouteMap origin={originPoint} destination={destPoint} height={360} />
+
+        {/* Vehicle type toggle */}
+        <div className="flex flex-wrap gap-1.5">
+          {VEHICLE_TYPES.map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setSelectedVehicle(v.id)}
+              title={v.desc}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                selectedVehicle === v.id
+                  ? "bg-blue-600 border-blue-600 text-white dark:bg-purple-600 dark:border-purple-600"
+                  : "bg-white border-gray-200 text-gray-600 hover:border-gray-300 dark:bg-purple-900 dark:border-purple-700 dark:text-purple-300 dark:hover:border-purple-500"
+              }`}
+            >
+              {v.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        {/* Route info strip */}
+        {(routeData || distanceMiles != null) && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Distance */}
+            <div className="bg-white dark:bg-purple-900 rounded-lg border border-gray-200 dark:border-purple-800 px-4 py-3">
+              <p className="text-xs text-gray-500 dark:text-purple-400">Road Distance</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-purple-100">
+                {distanceMiles != null ? `${distanceMiles.toLocaleString()} mi` : "—"}
+              </p>
+            </div>
+
+            {/* Drive time */}
+            <div className="bg-white dark:bg-purple-900 rounded-lg border border-gray-200 dark:border-purple-800 px-4 py-3">
+              <p className="text-xs text-gray-500 dark:text-purple-400">
+                Est. Drive Time
+                <span className="ml-1 text-blue-500 dark:text-purple-400">
+                  ({activeVehicle.shortLabel})
+                </span>
+              </p>
+              <p className="text-lg font-bold text-gray-900 dark:text-purple-100">
+                {adjustedDuration != null ? fmtDuration(adjustedDuration) : "—"}
+              </p>
+            </div>
+
+            {/* Fuel stops */}
+            <div className="bg-white dark:bg-purple-900 rounded-lg border border-gray-200 dark:border-purple-800 px-4 py-3">
+              <p className="text-xs text-gray-500 dark:text-purple-400">Fuel Stops</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-purple-100">
+                {fuelStops != null ? (fuelStops === 0 ? "None" : fuelStops) : "—"}
+              </p>
+              {activeVehicle.mpg && (
+                <p className="text-xs text-gray-400 dark:text-purple-500 mt-0.5">
+                  ~{activeVehicle.mpg} MPG
+                </p>
+              )}
+            </div>
+
+            {/* Via */}
+            <div className="bg-white dark:bg-purple-900 rounded-lg border border-gray-200 dark:border-purple-800 px-4 py-3">
+              <p className="text-xs text-gray-500 dark:text-purple-400">Via</p>
+              {routeData && routeData.via.length > 0 ? (
+                <p className="text-sm font-medium text-gray-900 dark:text-purple-100 leading-snug mt-0.5">
+                  {routeData.via.join(" · ")}
+                </p>
+              ) : (
+                <p className="text-sm text-gray-400 dark:text-purple-500">—</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Rate-per-mile quick reference */}
+        {load.rate_offered && distanceMiles ? (
+          <p className="text-xs text-gray-500 dark:text-purple-400">
+            Rate per mile:{" "}
+            <span className="font-semibold text-gray-700 dark:text-purple-300">
+              ${(load.rate_offered / distanceMiles).toFixed(2)}/mi
+            </span>{" "}
+            · Total offered:{" "}
+            <span className="font-semibold text-gray-700 dark:text-purple-300">
+              ${load.rate_offered.toLocaleString()}
+            </span>
+          </p>
+        ) : null}
+
+        <RouteMap
+          origin={originPoint}
+          destination={destPoint}
+          routePolyline={routeData?.polyline}
+          height={360}
+        />
+
+        {/* Legend */}
+        <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-purple-400">
+          <span className="flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-full bg-green-600 border border-white" />
+            Pickup
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-full bg-red-600 border border-white" />
+            Delivery
+          </span>
+          {!routeData && !routeLoading && (
+            <span className="text-amber-500 dark:text-amber-400">
+              ⚠ Road routing unavailable — check /api/route for details
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Extra Details */}
@@ -264,7 +506,9 @@ export default function LoadDetailPage() {
           {load.commodity_type && (
             <div>
               <p className="text-gray-500 dark:text-purple-400">Commodity</p>
-              <p className="font-medium text-gray-900 dark:text-purple-100">{load.commodity_type}</p>
+              <p className="font-medium text-gray-900 dark:text-purple-100">
+                {load.commodity_type}
+              </p>
             </div>
           )}
           {load.piece_count && (
@@ -281,20 +525,28 @@ export default function LoadDetailPage() {
           )}
           <div className="flex gap-4">
             {load.requires_tarping && (
-              <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-1 rounded-full">Tarping Required</span>
+              <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-1 rounded-full">
+                Tarping Required
+              </span>
             )}
             {load.requires_chains && (
-              <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-1 rounded-full">Chains Required</span>
+              <span className="text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 px-2 py-1 rounded-full">
+                Chains Required
+              </span>
             )}
             {load.hazmat && (
-              <span className="text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 px-2 py-1 rounded-full">HAZMAT</span>
+              <span className="text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 px-2 py-1 rounded-full">
+                HAZMAT
+              </span>
             )}
           </div>
         </div>
         {load.special_instructions && (
           <div>
             <p className="text-sm text-gray-500 dark:text-purple-400">Special Instructions</p>
-            <p className="text-sm font-medium text-gray-900 dark:text-purple-100 mt-1">{load.special_instructions}</p>
+            <p className="text-sm font-medium text-gray-900 dark:text-purple-100 mt-1">
+              {load.special_instructions}
+            </p>
           </div>
         )}
       </div>
@@ -304,12 +556,8 @@ export default function LoadDetailPage() {
         <div className="bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 p-6 space-y-4">
           <h2 className="font-semibold text-gray-900 dark:text-purple-100">Assign Driver</h2>
 
-          {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          )}
-          {success && (
-            <p className="text-sm text-green-600 dark:text-green-400">{success}</p>
-          )}
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {success && <p className="text-sm text-green-600 dark:text-green-400">{success}</p>}
 
           {drivers.length > 0 ? (
             <div className="space-y-3">
@@ -336,18 +584,15 @@ export default function LoadDetailPage() {
                         {driver.first_name} {driver.last_name}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-purple-400">
-                        {driver.email}{driver.phone ? ` · ${driver.phone}` : ""}
+                        {driver.email}
+                        {driver.phone ? ` · ${driver.phone}` : ""}
                       </p>
                     </div>
                   </label>
                 ))}
               </div>
 
-              <Button
-                onClick={handleAssign}
-                disabled={!selectedDriver}
-                loading={assigning}
-              >
+              <Button onClick={handleAssign} disabled={!selectedDriver} loading={assigning}>
                 Assign Selected Driver
               </Button>
             </div>
@@ -433,3 +678,4 @@ export default function LoadDetailPage() {
     </div>
   );
 }
+

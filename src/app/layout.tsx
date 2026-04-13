@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "leaflet/dist/leaflet.css";
 import { AuthProvider } from "@/components/auth/auth-context";
 import { ThemeProvider } from "@/components/theme/theme-context";
 import Navbar from "@/components/layout/navbar";

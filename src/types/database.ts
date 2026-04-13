@@ -130,6 +130,11 @@ export interface Load {
   platform_fee: number | null;
   distance_miles: number | null;
   rate_per_mile: number | null;
+  route_polyline: string | null;
+  route_distance_meters: number | null;
+  route_duration_seconds: number | null;
+  route_via: string | null;          // JSON-encoded string[] of major highway names
+  route_cached_at: string | null;
   status: LoadStatus;
   created_at: string;
   posted_at: string | null;

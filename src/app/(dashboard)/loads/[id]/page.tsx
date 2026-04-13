@@ -11,7 +11,7 @@ import Button from "@/components/ui/button";
 import Badge from "@/components/ui/badge";
 import { LOAD_STATUS_LABELS, LOAD_STATUS_COLORS } from "@/lib/constants";
 import type { Load } from "@/types/database";
-import type { MapPoint } from "@/components/maps/route-map";
+import type { MapPoint, RouteInfo } from "@/components/maps/route-map";
 
 // Leaflet touches `window`, so the map component must be client-only.
 const RouteMap = dynamic(() => import("@/components/maps/route-map"), {
@@ -29,6 +29,15 @@ interface Driver {
   last_name: string;
   email: string;
   phone?: string;
+  company_id?: string | null;
+  is_independent?: boolean;
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 export default function LoadDetailPage() {
@@ -44,6 +53,8 @@ export default function LoadDetailPage() {
   const [estimate, setEstimate] = useState<LoadEstimate | null>(null);
   const [originPoint, setOriginPoint] = useState<MapPoint | null>(null);
   const [destPoint, setDestPoint] = useState<MapPoint | null>(null);
+  const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
+  const [routeLoading, setRouteLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -72,10 +83,13 @@ export default function LoadDetailPage() {
           }
         }
 
-        // Fetch drivers if dispatcher and load is claimed
+        // Fetch drivers if dispatcher and load is claimed. Include
+        // independent drivers so dispatchers can broker to owner-operators.
         if (user.role === "dispatcher" && data.status === "claimed") {
           try {
-            const driverList = await apiClient.getDrivers() as Driver[];
+            const driverList = (await apiClient.getDrivers({
+              include_independent: true,
+            })) as Driver[];
             setDrivers(driverList);
           } catch {
             // Drivers fetch failed
@@ -151,6 +165,42 @@ export default function LoadDetailPage() {
       cancelled = true;
     };
   }, [load]);
+
+  // Once both endpoints are resolved, fetch the real driving route along
+  // roads from our OSRM proxy so the map can draw the exact polyline.
+  useEffect(() => {
+    if (!originPoint || !destPoint) {
+      setRouteInfo(null);
+      return;
+    }
+
+    let cancelled = false;
+    setRouteLoading(true);
+
+    const fetchRoute = async () => {
+      try {
+        const from = `${originPoint.lng},${originPoint.lat}`;
+        const to = `${destPoint.lng},${destPoint.lat}`;
+        const res = await fetch(`/api/route?from=${from}&to=${to}`);
+        if (!res.ok) {
+          if (!cancelled) setRouteInfo(null);
+          return;
+        }
+        const data = (await res.json()) as RouteInfo;
+        if (!cancelled) setRouteInfo(data);
+      } catch {
+        if (!cancelled) setRouteInfo(null);
+      } finally {
+        if (!cancelled) setRouteLoading(false);
+      }
+    };
+
+    fetchRoute();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [originPoint, destPoint]);
 
   const handleAssign = async () => {
     if (!selectedDriver || !load) return;
@@ -251,10 +301,24 @@ export default function LoadDetailPage() {
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-gray-900 dark:text-purple-100">Route Map</h2>
           <span className="text-xs text-gray-500 dark:text-purple-400">
-            Powered by OpenStreetMap
+            {routeLoading
+              ? "Calculating route…"
+              : routeInfo
+                ? `${Math.round(routeInfo.distance_miles || 0).toLocaleString()} mi · ${formatDuration(routeInfo.duration_minutes || 0)} driving`
+                : "Powered by OpenStreetMap"}
           </span>
         </div>
-        <RouteMap origin={originPoint} destination={destPoint} height={360} />
+        <RouteMap
+          origin={originPoint}
+          destination={destPoint}
+          route={routeInfo}
+          height={360}
+        />
+        {routeInfo && (
+          <p className="text-xs text-gray-500 dark:text-purple-400">
+            Route calculated via OSRM driving profile. Map data &copy; OpenStreetMap contributors.
+          </p>
+        )}
       </div>
 
       {/* Extra Details */}
@@ -312,9 +376,12 @@ export default function LoadDetailPage() {
           )}
 
           {drivers.length > 0 ? (
-            <div className="space-y-3">
-              <div className="grid gap-2">
-                {drivers.map((driver) => (
+            <div className="space-y-4">
+              {(() => {
+                const companyDrivers = drivers.filter((d) => !d.is_independent);
+                const independentDrivers = drivers.filter((d) => d.is_independent);
+
+                const renderDriverRow = (driver: Driver) => (
                   <label
                     key={driver.id}
                     className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -332,28 +399,56 @@ export default function LoadDetailPage() {
                       className="text-blue-600 dark:text-purple-500"
                     />
                     <div className="flex-1">
-                      <p className="font-medium text-gray-900 dark:text-purple-100">
-                        {driver.first_name} {driver.last_name}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-gray-900 dark:text-purple-100">
+                          {driver.first_name} {driver.last_name}
+                        </p>
+                        {driver.is_independent && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-purple-800 dark:text-purple-200">
+                            INDEPENDENT
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-500 dark:text-purple-400">
                         {driver.email}{driver.phone ? ` · ${driver.phone}` : ""}
                       </p>
                     </div>
                   </label>
-                ))}
-              </div>
+                );
 
-              <Button
-                onClick={handleAssign}
-                disabled={!selectedDriver}
-                loading={assigning}
-              >
-                Assign Selected Driver
-              </Button>
+                return (
+                  <>
+                    {companyDrivers.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-purple-400">
+                          Company Drivers ({companyDrivers.length})
+                        </p>
+                        <div className="grid gap-2">{companyDrivers.map(renderDriverRow)}</div>
+                      </div>
+                    )}
+
+                    {independentDrivers.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-purple-400">
+                          Independent Drivers ({independentDrivers.length})
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-purple-400">
+                          Owner-operators not on your payroll. Assigning brokers the load to them directly.
+                        </p>
+                        <div className="grid gap-2">{independentDrivers.map(renderDriverRow)}</div>
+                      </div>
+                    )}
+
+                    <Button onClick={handleAssign} disabled={!selectedDriver} loading={assigning}>
+                      Assign Selected Driver
+                    </Button>
+                  </>
+                );
+              })()}
             </div>
           ) : (
             <p className="text-sm text-gray-500 dark:text-purple-400">
-              No drivers found in your company. Add drivers from the Fleet page first.
+              No drivers found. Add drivers to your company or wait for independent drivers to sign up.
             </p>
           )}
         </div>

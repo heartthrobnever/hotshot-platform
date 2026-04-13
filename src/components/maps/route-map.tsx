@@ -9,21 +9,41 @@ export interface MapPoint {
   sublabel?: string;
 }
 
+export interface RouteInfo {
+  // OSRM-style coordinates: [lng, lat] pairs along the drivable road route.
+  coordinates: [number, number][];
+  distance_miles?: number;
+  duration_minutes?: number;
+}
+
 interface RouteMapProps {
   origin: MapPoint | null;
   destination: MapPoint | null;
+  /**
+   * Optional pre-fetched route geometry (e.g. from /api/route). When present,
+   * the map draws the actual road-following polyline instead of a straight
+   * dashed line between the two pins.
+   */
+  route?: RouteInfo | null;
   className?: string;
   height?: number;
 }
 
 /**
- * RouteMap renders a Leaflet map with origin and destination pins plus
- * a connecting line. Uses OpenStreetMap tiles — completely free, no API key.
+ * RouteMap renders a Leaflet map with origin and destination pins and,
+ * when a route is supplied, draws the exact drivable polyline along
+ * roads. Uses OpenStreetMap tiles — completely free, no API key.
  *
  * Leaflet depends on `window`, so it is imported dynamically inside useEffect
  * to keep this safe for the Next.js App Router.
  */
-export default function RouteMap({ origin, destination, className = "", height = 360 }: RouteMapProps) {
+export default function RouteMap({
+  origin,
+  destination,
+  route,
+  className = "",
+  height = 360,
+}: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<unknown>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +61,7 @@ export default function RouteMap({ origin, destination, className = "", height =
         if (cancelled || !containerRef.current) return;
 
         // Build the default pin icon. Next's bundler can't resolve Leaflet's
-        // relative image URLs so we inline them from unpkg (same origin
-        // OpenStreetMap serves from — no API key, no signup).
+        // relative image URLs so we inline them from unpkg.
         const iconRetinaUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png";
         const iconUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png";
         const shadowUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png";
@@ -63,7 +82,6 @@ export default function RouteMap({ origin, destination, className = "", height =
           mapRef.current = null;
         }
 
-        // Center on midpoint if both points exist; otherwise on whichever.
         const points = [origin, destination].filter(Boolean) as MapPoint[];
         if (points.length === 0) {
           setError("No coordinates available for this route.");
@@ -82,7 +100,6 @@ export default function RouteMap({ origin, destination, className = "", height =
           maxZoom: 19,
         }).addTo(map);
 
-        const markers: unknown[] = [];
         for (const p of points) {
           const marker = L.marker([p.lat, p.lng], { icon: DefaultIcon }).addTo(map);
           marker.bindPopup(
@@ -90,24 +107,51 @@ export default function RouteMap({ origin, destination, className = "", height =
               p.sublabel ? `<br/><span>${escapeHtml(p.sublabel)}</span>` : ""
             }`
           );
-          markers.push(marker);
         }
 
-        // Draw connecting polyline if we have both endpoints.
         if (origin && destination) {
-          L.polyline(
-            [
-              [origin.lat, origin.lng],
-              [destination.lat, destination.lng],
-            ],
-            { color: "#2563eb", weight: 3, opacity: 0.75, dashArray: "6 8" }
-          ).addTo(map);
+          if (route && route.coordinates && route.coordinates.length > 1) {
+            // Draw the exact driving polyline. OSRM returns [lng, lat];
+            // Leaflet wants [lat, lng].
+            const latLngs = route.coordinates.map(
+              ([lng, lat]) => [lat, lng] as [number, number]
+            );
 
-          const bounds = L.latLngBounds([
-            [origin.lat, origin.lng],
-            [destination.lat, destination.lng],
-          ]);
-          map.fitBounds(bounds, { padding: [40, 40] });
+            // Soft casing beneath the main line for contrast on any map style.
+            L.polyline(latLngs, {
+              color: "#ffffff",
+              weight: 7,
+              opacity: 0.9,
+            }).addTo(map);
+
+            L.polyline(latLngs, {
+              color: "#2563eb",
+              weight: 5,
+              opacity: 0.95,
+              lineCap: "round",
+              lineJoin: "round",
+            }).addTo(map);
+
+            map.fitBounds(L.latLngBounds(latLngs), { padding: [40, 40] });
+          } else {
+            // Fallback: straight dashed line if the routing service is
+            // unavailable or hasn't resolved yet.
+            L.polyline(
+              [
+                [origin.lat, origin.lng],
+                [destination.lat, destination.lng],
+              ],
+              { color: "#2563eb", weight: 3, opacity: 0.75, dashArray: "6 8" }
+            ).addTo(map);
+
+            map.fitBounds(
+              L.latLngBounds([
+                [origin.lat, origin.lng],
+                [destination.lat, destination.lng],
+              ]),
+              { padding: [40, 40] }
+            );
+          }
         } else {
           map.setView([points[0].lat, points[0].lng], 9);
         }
@@ -126,7 +170,7 @@ export default function RouteMap({ origin, destination, className = "", height =
         mapRef.current = null;
       }
     };
-  }, [origin, destination]);
+  }, [origin, destination, route]);
 
   if (error) {
     return (

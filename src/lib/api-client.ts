@@ -101,8 +101,12 @@ class ApiClient {
     return this.request<UserResponse>("/users/me");
   }
 
-  async getDrivers() {
-    return this.request("/users/drivers");
+  async getDrivers(options?: { include_independent?: boolean; scope?: "company" | "independent" }) {
+    const params = new URLSearchParams();
+    if (options?.include_independent) params.set("include_independent", "1");
+    if (options?.scope) params.set("scope", options.scope);
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request(`/users/drivers${query}`);
   }
 
   async addDriver(data: {

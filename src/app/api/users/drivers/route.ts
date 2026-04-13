@@ -3,7 +3,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashPassword } from "@/lib/auth";
 
-// GET /api/users/drivers - Get all drivers in dispatcher's company
+// GET /api/users/drivers - Get drivers available to a dispatcher
+//
+// By default this returns the dispatcher's company drivers. Passing
+// `?include_independent=1` also returns independent drivers (those with
+// no company_id) so dispatchers can broker loads out to owner-operators.
+// Passing `?scope=independent` returns ONLY independent drivers.
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser(request);
   if (!user) {
@@ -16,20 +21,51 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "User must belong to a company" }, { status: 400 });
   }
 
+  const { searchParams } = new URL(request.url);
+  const includeIndependent = searchParams.get("include_independent") === "1";
+  const scope = searchParams.get("scope"); // "company" | "independent" | null
+
   const supabase = createAdminClient();
 
-  const { data: drivers, error } = await supabase
-    .from("users")
-    .select("id, email, first_name, last_name, phone, role, company_id, is_active, is_verified, created_at")
-    .eq("company_id", user.company_id)
-    .eq("role", "driver")
-    .eq("is_active", true);
+  // Pull company drivers unless the caller explicitly wants independents only.
+  const companyDriversPromise =
+    scope === "independent"
+      ? Promise.resolve({ data: [] as Record<string, unknown>[], error: null })
+      : supabase
+          .from("users")
+          .select(
+            "id, email, first_name, last_name, phone, role, company_id, is_active, is_verified, created_at"
+          )
+          .eq("company_id", user.company_id)
+          .eq("role", "driver")
+          .eq("is_active", true);
 
-  if (error) {
+  // Pull independent drivers when requested.
+  const independentDriversPromise =
+    includeIndependent || scope === "independent"
+      ? supabase
+          .from("users")
+          .select(
+            "id, email, first_name, last_name, phone, role, company_id, is_active, is_verified, created_at"
+          )
+          .is("company_id", null)
+          .eq("role", "driver")
+          .eq("is_active", true)
+      : Promise.resolve({ data: [] as Record<string, unknown>[], error: null });
+
+  const [companyRes, independentRes] = await Promise.all([
+    companyDriversPromise,
+    independentDriversPromise,
+  ]);
+
+  if (companyRes.error || independentRes.error) {
     return NextResponse.json({ error: "Failed to fetch drivers" }, { status: 500 });
   }
 
-  return NextResponse.json(drivers);
+  const company = (companyRes.data || []).map((d) => ({ ...d, is_independent: false }));
+  const independent = (independentRes.data || []).map((d) => ({ ...d, is_independent: true }));
+
+  return NextResponse.json([...company, ...independent]);
 }
 
 // POST /api/users/drivers - Add a driver to the dispatcher's company

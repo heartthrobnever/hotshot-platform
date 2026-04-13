@@ -37,18 +37,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify driver belongs to same company
+    // Fetch the driver. Allow any active driver that is either in the
+    // dispatcher's company OR an independent driver (no company_id).
     const { data: driver, error: driverError } = await supabase
       .from("users")
-      .select("id")
+      .select("id, company_id, is_active, role")
       .eq("id", body.driver_id)
-      .eq("company_id", user.company_id)
       .eq("role", "driver")
       .single();
 
     if (driverError || !driver) {
+      return NextResponse.json({ error: "Driver not found" }, { status: 400 });
+    }
+    if (!driver.is_active) {
+      return NextResponse.json({ error: "Driver is not active" }, { status: 400 });
+    }
+
+    const isCompanyDriver = driver.company_id === user.company_id;
+    const isIndependent = driver.company_id === null;
+    if (!isCompanyDriver && !isIndependent) {
       return NextResponse.json(
-        { error: "Driver not found or not in your company" },
+        { error: "Driver is not in your company and is not an independent driver" },
         { status: 400 }
       );
     }

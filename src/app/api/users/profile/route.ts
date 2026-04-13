@@ -130,9 +130,11 @@ async function enrichProfileWithCompanyData(
   profile: Record<string, unknown>,
   user: { company_id: string | null; role: string }
 ) {
-  const result = { ...profile };
+  const result: Record<string, unknown> = { ...profile, company_id: user.company_id };
 
-  if (user.company_id && (user.role === "shipper" || user.role === "dispatcher")) {
+  // Drivers can be independent (no company) or attached to a trucking company.
+  // Shippers and dispatchers always have a company.
+  if (user.company_id) {
     const { data: company } = await supabase
       .from("companies")
       .select("name, mc_number, dot_number, is_verified")
@@ -141,8 +143,10 @@ async function enrichProfileWithCompanyData(
 
     if (company) {
       result.company_name = company.name;
-      result.mc_number = company.mc_number;
-      result.dot_number = company.dot_number;
+      if (user.role !== "driver") {
+        result.mc_number = company.mc_number;
+        result.dot_number = company.dot_number;
+      }
       result.company_verified = company.is_verified;
     }
   }

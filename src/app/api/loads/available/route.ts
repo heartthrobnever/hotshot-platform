@@ -2,14 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// GET /api/loads/available - Get available loads for dispatchers
+// GET /api/loads/available - Get available loads for dispatchers and drivers
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser(request);
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-  if (user.role !== "dispatcher") {
-    return NextResponse.json({ error: "Dispatcher access required" }, { status: 403 });
+  if (user.role !== "dispatcher" && user.role !== "driver") {
+    return NextResponse.json(
+      { error: "Only dispatchers and drivers can browse available loads" },
+      { status: 403 }
+    );
   }
 
   const { searchParams } = new URL(request.url);

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-context";
@@ -10,6 +11,17 @@ import Button from "@/components/ui/button";
 import Badge from "@/components/ui/badge";
 import { LOAD_STATUS_LABELS, LOAD_STATUS_COLORS } from "@/lib/constants";
 import type { Load } from "@/types/database";
+import type { MapPoint } from "@/components/maps/route-map";
+
+// Leaflet touches `window`, so the map component must be client-only.
+const RouteMap = dynamic(() => import("@/components/maps/route-map"), {
+  ssr: false,
+  loading: () => (
+    <div className="bg-gray-50 dark:bg-purple-950 border border-gray-200 dark:border-purple-800 rounded-xl flex items-center justify-center h-[360px]">
+      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
+    </div>
+  ),
+});
 
 interface Driver {
   id: string;
@@ -30,6 +42,8 @@ export default function LoadDetailPage() {
   const [assigning, setAssigning] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [estimate, setEstimate] = useState<LoadEstimate | null>(null);
+  const [originPoint, setOriginPoint] = useState<MapPoint | null>(null);
+  const [destPoint, setDestPoint] = useState<MapPoint | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -76,6 +90,67 @@ export default function LoadDetailPage() {
 
     fetchLoad();
   }, [user, id]);
+
+  // Resolve origin/destination coordinates for the map. Uses the saved
+  // lat/lng when present, otherwise geocodes the address via the free
+  // Nominatim proxy.
+  useEffect(() => {
+    if (!load) return;
+
+    let cancelled = false;
+
+    const resolveEndpoint = async (
+      lat: number | null,
+      lng: number | null,
+      label: string,
+      sublabel: string,
+      geocodeQuery: string
+    ): Promise<MapPoint | null> => {
+      if (typeof lat === "number" && typeof lng === "number") {
+        return { lat, lng, label, sublabel };
+      }
+      try {
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(geocodeQuery)}`);
+        if (!res.ok) return null;
+        const data = (await res.json()) as { lat: number; lng: number };
+        return { lat: data.lat, lng: data.lng, label, sublabel };
+      } catch {
+        return null;
+      }
+    };
+
+    const buildPoints = async () => {
+      const originLabel = `${load.origin_city}, ${load.origin_state}`;
+      const destLabel = `${load.dest_city}, ${load.dest_state}`;
+
+      const [o, d] = await Promise.all([
+        resolveEndpoint(
+          load.origin_lat,
+          load.origin_lng,
+          "Pickup",
+          `${load.origin_address || ""} ${originLabel}`.trim(),
+          `${load.origin_address || ""}, ${originLabel}`
+        ),
+        resolveEndpoint(
+          load.dest_lat,
+          load.dest_lng,
+          "Delivery",
+          `${load.dest_address || ""} ${destLabel}`.trim(),
+          `${load.dest_address || ""}, ${destLabel}`
+        ),
+      ]);
+
+      if (cancelled) return;
+      setOriginPoint(o);
+      setDestPoint(d);
+    };
+
+    buildPoints();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   const handleAssign = async () => {
     if (!selectedDriver || !load) return;
@@ -170,6 +245,17 @@ export default function LoadDetailPage() {
 
       {/* Load Card with estimate */}
       <LoadCard load={load} estimate={estimate} />
+
+      {/* Route Map */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-gray-900 dark:text-purple-100">Route Map</h2>
+          <span className="text-xs text-gray-500 dark:text-purple-400">
+            Powered by OpenStreetMap
+          </span>
+        </div>
+        <RouteMap origin={originPoint} destination={destPoint} height={360} />
+      </div>
 
       {/* Extra Details */}
       <div className="bg-white dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 p-6 space-y-4">

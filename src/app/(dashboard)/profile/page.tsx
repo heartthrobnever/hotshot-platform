@@ -9,6 +9,7 @@ type Profile = {
   last_name: string;
   email: string;
   role: string;
+  company_id?: string | null;
   avatar_url?: string | null;
   bio?: string | null;
   cdl_number?: string | null;
@@ -250,6 +251,16 @@ export default function ProfilePage() {
         </p>
         <p>
           <strong>Role:</strong> {profile.role}
+          {isDriver && !profile.company_id && (
+            <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-purple-800 dark:text-purple-200">
+              Independent / Owner-Operator
+            </span>
+          )}
+          {isDriver && profile.company_name && (
+            <span className="ml-2 text-sm text-gray-500 dark:text-purple-400">
+              &middot; {profile.company_name}
+            </span>
+          )}
         </p>
       </div>
 

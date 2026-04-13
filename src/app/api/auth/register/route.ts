@@ -48,9 +48,14 @@ export async function POST(request: NextRequest) {
 
     let companyId: string | null = null;
 
-    // Shippers and Dispatchers need a company
-    if (body.role === "shipper" || body.role === "dispatcher") {
-      if (!body.company_name) {
+    // Shippers and Dispatchers always need a company.
+    // Drivers may optionally supply a company_name (company driver) or
+    // leave it blank to register as an independent / owner-operator.
+    const needsCompany = body.role === "shipper" || body.role === "dispatcher";
+    const driverWithCompany = body.role === "driver" && body.company_name && body.company_name.trim() !== "";
+
+    if (needsCompany || driverWithCompany) {
+      if (needsCompany && !body.company_name) {
         return NextResponse.json(
           { error: "Company name required for shippers and dispatchers" },
           { status: 400 }
@@ -58,21 +63,40 @@ export async function POST(request: NextRequest) {
       }
 
       const companyType = body.role === "shipper" ? "shipper" : "trucking";
-      const { data: company, error: companyError } = await supabase
-        .from("companies")
-        .insert({ name: body.company_name, company_type: companyType })
-        .select()
-        .single();
+      const companyName = body.company_name!.trim();
 
-      if (companyError) {
-        console.error("Company creation error:", companyError);
-        return NextResponse.json(
-          { error: "Failed to create company", details: companyError.message },
-          { status: 500 }
-        );
+      // Drivers joining an existing trucking company should re-use it
+      // instead of creating duplicates.
+      if (body.role === "driver") {
+        const { data: existingCompany } = await supabase
+          .from("companies")
+          .select("id")
+          .ilike("name", companyName)
+          .eq("company_type", "trucking")
+          .maybeSingle();
+
+        if (existingCompany) {
+          companyId = existingCompany.id;
+        }
       }
 
-      companyId = company.id;
+      if (!companyId) {
+        const { data: company, error: companyError } = await supabase
+          .from("companies")
+          .insert({ name: companyName, company_type: companyType })
+          .select()
+          .single();
+
+        if (companyError) {
+          console.error("Company creation error:", companyError);
+          return NextResponse.json(
+            { error: "Failed to create company", details: companyError.message },
+            { status: 500 }
+          );
+        }
+
+        companyId = company.id;
+      }
     }
 
     // Create user

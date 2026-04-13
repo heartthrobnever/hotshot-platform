@@ -67,7 +67,7 @@ export default function AvailableLoadsPage() {
   };
 
   useEffect(() => {
-    if (user?.role === "dispatcher") {
+    if (user?.role === "dispatcher" || user?.role === "driver") {
       fetchLoads();
     }
   }, [user]);
@@ -95,13 +95,17 @@ export default function AvailableLoadsPage() {
     );
   }
 
-  if (user.role !== "dispatcher") {
+  if (user.role !== "dispatcher" && user.role !== "driver") {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <p className="text-gray-500 dark:text-purple-400">Only dispatchers can browse available loads.</p>
+        <p className="text-gray-500 dark:text-purple-400">
+          Only dispatchers and drivers can browse available loads.
+        </p>
       </div>
     );
   }
+
+  const claimLabel = user.role === "driver" ? "Claim & Accept" : "Claim Load";
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -170,7 +174,7 @@ export default function AvailableLoadsPage() {
                   loading={claiming === load.id}
                   onClick={() => handleClaim(load.id)}
                 >
-                  Claim Load
+                  {claimLabel}
                 </Button>
               }
             />

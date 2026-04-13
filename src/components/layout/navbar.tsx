@@ -116,6 +116,7 @@ function getNavLinks(role?: string) {
     );
   } else if (role === "driver") {
     links.push(
+      { href: "/loads/available", label: "Available Loads" },
       { href: "/loads", label: "My Loads" },
       { href: "/messages", label: "Messages" }
     );

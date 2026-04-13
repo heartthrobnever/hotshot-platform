@@ -18,6 +18,7 @@ export default function RegisterPage() {
     role: "shipper",
     company_name: "",
   });
+  const [driverType, setDriverType] = useState<"independent" | "company">("independent");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
@@ -33,7 +34,12 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await register(formData);
+      // Independent drivers never pass a company_name
+      const payload =
+        formData.role === "driver" && driverType === "independent"
+          ? { ...formData, company_name: "" }
+          : formData;
+      await register(payload);
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
@@ -42,7 +48,10 @@ export default function RegisterPage() {
     }
   };
 
-  const needsCompany = formData.role === "shipper" || formData.role === "dispatcher";
+  const needsCompany =
+    formData.role === "shipper" ||
+    formData.role === "dispatcher" ||
+    (formData.role === "driver" && driverType === "company");
 
   return (
     <div className="flex min-h-[80vh] items-center justify-center px-4 py-12">
@@ -70,6 +79,45 @@ export default function RegisterPage() {
                 { value: "driver", label: "Driver - I haul freight" },
               ]}
             />
+
+            {formData.role === "driver" && (
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-purple-300">
+                  Driver type
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDriverType("independent")}
+                    className={`px-3 py-2 rounded-lg border text-sm text-left transition-colors ${
+                      driverType === "independent"
+                        ? "border-blue-500 bg-blue-50 dark:border-purple-500 dark:bg-purple-800"
+                        : "border-gray-200 hover:border-gray-300 dark:border-purple-700 dark:hover:border-purple-600"
+                    }`}
+                  >
+                    <p className="font-medium text-gray-900 dark:text-purple-100">Independent</p>
+                    <p className="text-xs text-gray-500 dark:text-purple-400">Owner-operator, no company</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDriverType("company")}
+                    className={`px-3 py-2 rounded-lg border text-sm text-left transition-colors ${
+                      driverType === "company"
+                        ? "border-blue-500 bg-blue-50 dark:border-purple-500 dark:bg-purple-800"
+                        : "border-gray-200 hover:border-gray-300 dark:border-purple-700 dark:hover:border-purple-600"
+                    }`}
+                  >
+                    <p className="font-medium text-gray-900 dark:text-purple-100">Company driver</p>
+                    <p className="text-xs text-gray-500 dark:text-purple-400">Drive for a trucking company</p>
+                  </button>
+                </div>
+                {driverType === "independent" && (
+                  <p className="text-xs text-gray-500 dark:text-purple-400">
+                    Independent drivers can browse and claim loads directly without a dispatcher.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Input
@@ -130,7 +178,13 @@ export default function RegisterPage() {
                 label="Company name"
                 value={formData.company_name}
                 onChange={handleChange}
-                placeholder={formData.role === "shipper" ? "Your shipping company" : "Your trucking company"}
+                placeholder={
+                  formData.role === "shipper"
+                    ? "Your shipping company"
+                    : formData.role === "driver"
+                      ? "The trucking company you drive for"
+                      : "Your trucking company"
+                }
                 required
               />
             )}

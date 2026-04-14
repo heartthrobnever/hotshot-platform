@@ -229,6 +229,27 @@ class ApiClient {
     }>(`/loads/estimate?${params.toString()}`);
   }
 
+  // Route
+  async getRoute(
+    loadId: string,
+    coords?: { originLat: number; originLng: number; destLat: number; destLng: number }
+  ) {
+    const params = new URLSearchParams({ load_id: loadId });
+    if (coords) {
+      params.set("origin_lat", String(coords.originLat));
+      params.set("origin_lng", String(coords.originLng));
+      params.set("dest_lat",   String(coords.destLat));
+      params.set("dest_lng",   String(coords.destLng));
+    }
+    return this.request<{
+      polyline: string;
+      distance_meters: number;
+      duration_seconds: number;
+      via: string[];
+      cached: boolean;
+    }>(`/route?${params.toString()}`);
+  }
+
   // Messages
   async sendMessage(loadId: string, content: string) {
     return this.request("/messages", {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { GoogleMap, Marker, Polyline, useJsApiLoader } from "@react-google-maps/api";
 
 export interface MapPoint {
   lat: number;
@@ -12,147 +13,219 @@ export interface MapPoint {
 interface RouteMapProps {
   origin: MapPoint | null;
   destination: MapPoint | null;
+  /** Google Encoded Polyline string from the Routes API */
+  routePolyline?: string | null;
   className?: string;
   height?: number;
 }
 
-/**
- * RouteMap renders a Leaflet map with origin and destination pins plus
- * a connecting line. Uses OpenStreetMap tiles — completely free, no API key.
- *
- * Leaflet depends on `window`, so it is imported dynamically inside useEffect
- * to keep this safe for the Next.js App Router.
- */
-export default function RouteMap({ origin, destination, className = "", height = 360 }: RouteMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<unknown>(null);
-  const [error, setError] = useState<string | null>(null);
+const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
 
+export default function RouteMap({
+  origin,
+  destination,
+  routePolyline,
+  className = "",
+  height = 360,
+}: RouteMapProps) {
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: "google-map-script",
+    googleMapsApiKey: MAPS_KEY,
+  });
+
+  const [mapInstance, setMapInstance] = useState<google.maps.Map | null>(null);
+
+  // Decode polyline once when it changes
+  const routePath = routePolyline ? decodePolyline(routePolyline) : null;
+
+  // Fit map bounds to the route or endpoints
+  const fitBounds = useCallback(
+    (map: google.maps.Map) => {
+      if (!origin && !destination) return;
+      const bounds = new window.google.maps.LatLngBounds();
+      if (routePath?.length) {
+        routePath.forEach((p) => bounds.extend(p));
+      } else {
+        if (origin)      bounds.extend({ lat: origin.lat,      lng: origin.lng });
+        if (destination) bounds.extend({ lat: destination.lat, lng: destination.lng });
+      }
+      map.fitBounds(bounds, 48);
+    },
+    [origin, destination, routePath]
+  );
+
+  const onLoad = useCallback(
+    (map: google.maps.Map) => {
+      setMapInstance(map);
+      fitBounds(map);
+    },
+    [fitBounds]
+  );
+
+  const onUnmount = useCallback(() => setMapInstance(null), []);
+
+  // Re-fit whenever the route or points update after initial load
   useEffect(() => {
-    let cancelled = false;
+    if (mapInstance) fitBounds(mapInstance);
+  }, [mapInstance, fitBounds]);
 
-    const init = async () => {
-      if (!containerRef.current) return;
-
-      try {
-        const L = (await import("leaflet")).default;
-        // Leaflet's CSS is imported at the app root level so it's already loaded.
-
-        if (cancelled || !containerRef.current) return;
-
-        // Build the default pin icon. Next's bundler can't resolve Leaflet's
-        // relative image URLs so we inline them from unpkg (same origin
-        // OpenStreetMap serves from — no API key, no signup).
-        const iconRetinaUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png";
-        const iconUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png";
-        const shadowUrl = "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png";
-
-        const DefaultIcon = L.icon({
-          iconRetinaUrl,
-          iconUrl,
-          shadowUrl,
-          iconSize: [25, 41],
-          iconAnchor: [12, 41],
-          popupAnchor: [1, -34],
-          shadowSize: [41, 41],
-        });
-
-        // Clean up any previous instance (dev HMR safety).
-        if (mapRef.current) {
-          (mapRef.current as { remove: () => void }).remove();
-          mapRef.current = null;
-        }
-
-        // Center on midpoint if both points exist; otherwise on whichever.
-        const points = [origin, destination].filter(Boolean) as MapPoint[];
-        if (points.length === 0) {
-          setError("No coordinates available for this route.");
-          return;
-        }
-
-        const map = L.map(containerRef.current, {
-          zoomControl: true,
-          scrollWheelZoom: false,
-        });
-        mapRef.current = map;
-
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          maxZoom: 19,
-        }).addTo(map);
-
-        const markers: unknown[] = [];
-        for (const p of points) {
-          const marker = L.marker([p.lat, p.lng], { icon: DefaultIcon }).addTo(map);
-          marker.bindPopup(
-            `<strong>${escapeHtml(p.label)}</strong>${
-              p.sublabel ? `<br/><span>${escapeHtml(p.sublabel)}</span>` : ""
-            }`
-          );
-          markers.push(marker);
-        }
-
-        // Draw connecting polyline if we have both endpoints.
-        if (origin && destination) {
-          L.polyline(
-            [
-              [origin.lat, origin.lng],
-              [destination.lat, destination.lng],
-            ],
-            { color: "#2563eb", weight: 3, opacity: 0.75, dashArray: "6 8" }
-          ).addTo(map);
-
-          const bounds = L.latLngBounds([
-            [origin.lat, origin.lng],
-            [destination.lat, destination.lng],
-          ]);
-          map.fitBounds(bounds, { padding: [40, 40] });
-        } else {
-          map.setView([points[0].lat, points[0].lng], 9);
-        }
-      } catch (err) {
-        console.error("Map init error:", err);
-        setError("Failed to load map.");
-      }
-    };
-
-    init();
-
-    return () => {
-      cancelled = true;
-      if (mapRef.current) {
-        (mapRef.current as { remove: () => void }).remove();
-        mapRef.current = null;
-      }
-    };
-  }, [origin, destination]);
-
-  if (error) {
+  // ── No API key configured ────────────────────────────────────────────────
+  if (!MAPS_KEY) {
     return (
       <div
         className={`bg-gray-50 dark:bg-purple-950 border border-gray-200 dark:border-purple-800 rounded-xl flex items-center justify-center ${className}`}
         style={{ height }}
       >
-        <p className="text-sm text-gray-500 dark:text-purple-400">{error}</p>
+        <p className="text-sm text-gray-500 dark:text-purple-400">
+          Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to enable the map
+        </p>
       </div>
     );
   }
 
+  if (loadError) {
+    return (
+      <div
+        className={`bg-gray-50 dark:bg-purple-950 border border-gray-200 dark:border-purple-800 rounded-xl flex items-center justify-center ${className}`}
+        style={{ height }}
+      >
+        <p className="text-sm text-red-500">Failed to load Google Maps</p>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return (
+      <div
+        className={`animate-pulse bg-gray-100 dark:bg-purple-900 rounded-xl border border-gray-200 dark:border-purple-800 ${className}`}
+        style={{ height }}
+      />
+    );
+  }
+
+  // Default center: middle of the US
+  const center = origin
+    ? { lat: origin.lat, lng: origin.lng }
+    : { lat: 39.5, lng: -98.35 };
+
   return (
-    <div
-      ref={containerRef}
-      className={`rounded-xl overflow-hidden border border-gray-200 dark:border-purple-800 ${className}`}
-      style={{ height }}
-    />
+    <GoogleMap
+      mapContainerClassName={`rounded-xl overflow-hidden border border-gray-200 dark:border-purple-800 ${className}`}
+      mapContainerStyle={{ height }}
+      center={center}
+      zoom={5}
+      onLoad={onLoad}
+      onUnmount={onUnmount}
+      options={{
+        zoomControl: true,
+        streetViewControl: false,
+        mapTypeControl: false,
+        fullscreenControl: true,
+        gestureHandling: "cooperative",
+        clickableIcons: false,
+      }}
+    >
+      {/* Pickup marker — green */}
+      {origin && (
+        <Marker
+          position={{ lat: origin.lat, lng: origin.lng }}
+          title={`Pickup: ${origin.sublabel || origin.label}`}
+          icon={{
+            path: window.google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: "#16a34a",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 2,
+          }}
+        />
+      )}
+
+      {/* Delivery marker — red */}
+      {destination && (
+        <Marker
+          position={{ lat: destination.lat, lng: destination.lng }}
+          title={`Delivery: ${destination.sublabel || destination.label}`}
+          icon={{
+            path: window.google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: "#dc2626",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 2,
+          }}
+        />
+      )}
+
+      {/* Actual road route from Routes API */}
+      {routePath && (
+        <Polyline
+          path={routePath}
+          options={{
+            strokeColor: "#2563eb",
+            strokeOpacity: 0.9,
+            strokeWeight: 4,
+          }}
+        />
+      )}
+
+      {/* Fallback straight dashed line if route not yet loaded */}
+      {!routePath && origin && destination && (
+        <Polyline
+          path={[
+            { lat: origin.lat, lng: origin.lng },
+            { lat: destination.lat, lng: destination.lng },
+          ]}
+          options={{
+            strokeColor: "#2563eb",
+            strokeOpacity: 0,
+            strokeWeight: 3,
+            icons: [
+              {
+                icon: { path: "M 0,-1 0,1", strokeOpacity: 0.8, scale: 3 },
+                offset: "0",
+                repeat: "18px",
+              },
+            ],
+          }}
+        />
+      )}
+    </GoogleMap>
   );
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+/**
+ * Decode a Google Encoded Polyline into { lat, lng } objects.
+ * Spec: https://developers.google.com/maps/documentation/utilities/polylinealgorithm
+ */
+function decodePolyline(encoded: string): { lat: number; lng: number }[] {
+  const points: { lat: number; lng: number }[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    let b: number;
+    let shift = 0;
+    let result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+  }
+
+  return points;
 }

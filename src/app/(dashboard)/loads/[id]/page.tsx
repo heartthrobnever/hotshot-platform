@@ -119,6 +119,9 @@ export default function LoadDetailPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [selectedDriver, setSelectedDriver] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [driverSearchQuery, setDriverSearchQuery] = useState("");
+  const [driverSearchResults, setDriverSearchResults] = useState<Driver[]>([]);
+  const [driverSearchLoading, setDriverSearchLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [estimate, setEstimate] = useState<LoadEstimate | null>(null);
   const [originPoint, setOriginPoint] = useState<MapPoint | null>(null);
@@ -259,6 +262,26 @@ export default function LoadDetailPage() {
       cancelled = true;
     };
   }, [load, originPoint, destPoint]);
+
+  // Debounced search for independent drivers
+  useEffect(() => {
+    if (driverSearchQuery.trim().length < 2) {
+      setDriverSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setDriverSearchLoading(true);
+      try {
+        const results = (await apiClient.searchIndependentDrivers(driverSearchQuery.trim())) as Driver[];
+        setDriverSearchResults(results);
+      } catch {
+        setDriverSearchResults([]);
+      } finally {
+        setDriverSearchLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [driverSearchQuery]);
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
@@ -559,8 +582,12 @@ export default function LoadDetailPage() {
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {success && <p className="text-sm text-green-600 dark:text-green-400">{success}</p>}
 
-          {drivers.length > 0 ? (
-            <div className="space-y-3">
+          {/* Company drivers */}
+          {drivers.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-gray-500 dark:text-purple-400 uppercase tracking-wide">
+                Your Company Drivers
+              </p>
               <div className="grid gap-2">
                 {drivers.map((driver) => (
                   <label
@@ -591,16 +618,77 @@ export default function LoadDetailPage() {
                   </label>
                 ))}
               </div>
-
-              <Button onClick={handleAssign} disabled={!selectedDriver} loading={assigning}>
-                Assign Selected Driver
-              </Button>
             </div>
-          ) : (
+          )}
+
+          {drivers.length === 0 && (
             <p className="text-sm text-gray-500 dark:text-purple-400">
-              No drivers found in your company. Add drivers from the Fleet page first.
+              No drivers in your company. Add drivers from the Fleet page, or search for an independent driver below.
             </p>
           )}
+
+          {/* Independent driver search */}
+          <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-purple-800">
+            <p className="text-xs font-medium text-gray-500 dark:text-purple-400 uppercase tracking-wide">
+              Search Independent Drivers
+            </p>
+            <input
+              type="text"
+              placeholder="Type a name to search..."
+              value={driverSearchQuery}
+              onChange={(e) => {
+                setDriverSearchQuery(e.target.value);
+                // Clear selection if it was from search results
+                if (selectedDriver && driverSearchResults.some((d) => d.id === selectedDriver)) {
+                  setSelectedDriver("");
+                }
+              }}
+              className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-purple-700 rounded-lg bg-white dark:bg-purple-950 text-gray-900 dark:text-purple-100 placeholder-gray-400 dark:placeholder-purple-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-purple-500"
+            />
+            {driverSearchLoading && (
+              <p className="text-xs text-gray-400 dark:text-purple-500">Searching...</p>
+            )}
+            {!driverSearchLoading && driverSearchQuery.trim().length >= 2 && driverSearchResults.length === 0 && (
+              <p className="text-xs text-gray-400 dark:text-purple-500">No independent drivers found.</p>
+            )}
+            {driverSearchResults.length > 0 && (
+              <div className="grid gap-2">
+                {driverSearchResults.map((driver) => (
+                  <label
+                    key={driver.id}
+                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      selectedDriver === driver.id
+                        ? "border-blue-500 bg-blue-50 dark:border-purple-500 dark:bg-purple-800"
+                        : "border-gray-200 hover:border-gray-300 dark:border-purple-700 dark:hover:border-purple-600"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="driver"
+                      value={driver.id}
+                      checked={selectedDriver === driver.id}
+                      onChange={() => setSelectedDriver(driver.id)}
+                      className="text-blue-600 dark:text-purple-500"
+                    />
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900 dark:text-purple-100">
+                        {driver.first_name} {driver.last_name}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-purple-400">
+                        {driver.email}
+                        {driver.phone ? ` · ${driver.phone}` : ""}
+                        <span className="ml-1 text-gray-400 dark:text-purple-500">· Independent</span>
+                      </p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Button onClick={handleAssign} disabled={!selectedDriver} loading={assigning}>
+            Assign Selected Driver
+          </Button>
         </div>
       )}
 

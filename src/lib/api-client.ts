@@ -105,6 +105,10 @@ class ApiClient {
     return this.request("/users/drivers");
   }
 
+  async searchIndependentDrivers(q: string) {
+    return this.request(`/users/drivers/search?q=${encodeURIComponent(q)}`);
+  }
+
   async addDriver(data: {
     email: string;
     first_name: string;

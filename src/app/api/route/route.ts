@@ -21,7 +21,9 @@ export async function GET(request: NextRequest) {
 
   const supabase = createAdminClient();
 
-  const { data: load, error: loadErr } = await supabase
+  // Cast to a local type because the Supabase-generated types predate the
+  // route cache columns added in migration 004.
+  const { data: rawLoad, error: loadErr } = await supabase
     .from("loads")
     .select(
       "id, origin_lat, origin_lng, dest_lat, dest_lng, distance_miles, " +
@@ -30,9 +32,11 @@ export async function GET(request: NextRequest) {
     .eq("id", loadId)
     .single();
 
-  if (loadErr || !load) {
+  if (loadErr || !rawLoad) {
     return NextResponse.json({ error: "Load not found" }, { status: 404 });
   }
+
+  const load = rawLoad as unknown as LoadRow;
 
   // ── Return cached result if fresh (30-day TTL) ──────────────────────────
   if (load.route_polyline && load.route_cached_at) {
@@ -171,6 +175,22 @@ function extractHighways(steps: RoutesStep[]): string[] {
   }
 
   return Array.from(seen);
+}
+
+// ── Local DB type (columns added in migration 004, not yet in generated types) ─
+
+interface LoadRow {
+  id: string;
+  origin_lat: number | null;
+  origin_lng: number | null;
+  dest_lat: number | null;
+  dest_lng: number | null;
+  distance_miles: number | null;
+  route_polyline: string | null;
+  route_distance_meters: number | null;
+  route_duration_seconds: number | null;
+  route_via: string | null;
+  route_cached_at: string | null;
 }
 
 // ── Routes API types ──────────────────────────────────────────────────────────

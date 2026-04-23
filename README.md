@@ -8,7 +8,7 @@ Hotshot Platforms is designed to be a comprehensive freight procurement app that
 - Jaylen Anderson (bsc4mv)
 - Vien Pham (bfb9jf)
 
-## Deployed Link: [hotshot-platform.vercel.app](hotshot-platform.vercel.app)
+## Deployed Link: [hotshot-platform.vercel.app](https://hotshot-platform.vercel.app/)
 
 
 ## The Model

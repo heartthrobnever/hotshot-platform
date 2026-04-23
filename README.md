@@ -1,6 +1,15 @@
 # Hotshot Platform
 
-Direct freight marketplace connecting shippers with dispatchers and drivers — cutting out the broker.
+Hotshot Platforms is designed to be a comprehensive freight procurement app that also is supposed to serve as a real-time navigation app, almost mimicking a "Uber Eats" app that meets "Google Maps" for trucking. It is almost like a route-centered "load board", an online marketplace that connects freight brokers and shippers with motor carriers to buy and sell transportation capacity, with the gig-economy efficiency of DoorDash.
+
+## Authors
+
+Aiden Ha (fgb7vf)
+Jaylen Anderson (bsc4mv)
+Vien Pham (bfb9jf)
+
+## Deployed Link: hotshot-platform.vercel.app
+
 
 ## The Model
 
@@ -31,7 +40,7 @@ Hotshot:      Shipper → Platform (5-8% fee) → Dispatcher → Driver
 ### Prerequisites
 
 - Node.js 18+
-- A [Supabase](https://supabase.com) project
+- Environmental Variables
 
 ### Setup
 
@@ -55,6 +64,76 @@ Hotshot:      Shipper → Platform (5-8% fee) → Dispatcher → Driver
    ```
 
 5. Open [http://localhost:3000](http://localhost:3000)
+
+
+## Test Accounts
+
+Shipper: shipper@test.com / password123
+Dispatcher: dispatcher@test.com / password123
+Driver: driver1@test.com / password123
+
+## Usage Instructions
+
+Use one of the test accounts above to log in and move through the platform as a shipper, dispatcher, or driver. Each role has a different dashboard experience and a different part of the load lifecycle.
+
+### Shipper: Post a Load
+
+1. Open the Hotshot Platform website.
+2. Log in with `shipper@test.com` and password `password123`.
+3. Go to **Post Load**.
+4. Enter the required load information:
+   - Origin State: `TX`
+   - Destination State: `CA`
+   - Pickup Date: any valid future date
+   - Weight: `10000`
+   - Trailer Type Required: `Any`
+   - Rate Offered: `1500.00`
+5. Submit the load.
+6. Confirm the load is posted and appears in the system with an ID, such as `HS-SEED0003`.
+7. Go to the profile section.
+8. Upload a custom avatar image.
+9. Fill out the bio section and click **Save**.
+10. Refresh the page to confirm the profile changes persist.
+11. Log out.
+
+After the shipper posts a load, it becomes visible to dispatchers in the available loads list.
+
+### Dispatcher: Claim and Assign a Load
+
+1. Log in with `dispatcher@test.com` and password `password123`.
+2. Go to **Available Loads**.
+3. Search for the posted load using:
+   - Origin State: `TX`
+   - Destination State: `CA`
+   - Min Rate: `1500`
+4. Confirm the posted load appears in the search results.
+5. Click **Claim Load** on the top matching result.
+6. Go to **Company Loads**.
+7. Find the claimed load and click **Assign Driver**.
+8. Select **Marcus Johnson** with email `driver1@test.com`.
+9. Save the assignment.
+10. Log out.
+
+After the dispatcher claims and assigns the load, the selected driver can view it from their assigned loads page.
+
+### Driver: Accept and Complete a Load
+
+1. Log in with `driver1@test.com` and password `password123`.
+2. Go to **View Assigned Loads**.
+3. Open the assigned load.
+4. Click **Accept Load**.
+5. Click **Start Pickup**.
+6. Click **Mark Picked Up**.
+7. Click **Mark In Transit**.
+8. Click **Mark Delivered**.
+9. Confirm the final status message says: `Load delivered. Nice work!`
+
+The driver workflow moves the load through the full delivery lifecycle from assigned to delivered.
+
+### Messaging
+
+Dispatchers and drivers can also message each other inside the app. Use the messaging feature to communicate about assigned loads, delivery progress, pickup details, or other load-specific updates.
+
 
 ## Project Structure
 
@@ -119,9 +198,9 @@ Hotshot:      Shipper → Platform (5-8% fee) → Dispatcher → Driver
 - `GET /api/messages?load_id=x` - Get load messages
 - `GET /api/messages/unread` - Unread messages
 
-## Deploy to Vercel
+## Deployments to Vercel
 
-1. Push to GitHub
-2. Import the project in [Vercel](https://vercel.com)
-3. Set environment variables from `.env.local.example`
-4. Deploy
+1. Ask owners for access to vercel organization
+2. Clone project and Make Changes
+3. Commit and Push Changes
+4. Auto re-deploy from Pull Requests.

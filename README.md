@@ -4,11 +4,11 @@ Hotshot Platforms is designed to be a comprehensive freight procurement app that
 
 ## Authors
 
-Aiden Ha (fgb7vf)
-Jaylen Anderson (bsc4mv)
-Vien Pham (bfb9jf)
+- Aiden Ha (fgb7vf)
+- Jaylen Anderson (bsc4mv)
+- Vien Pham (bfb9jf)
 
-## Deployed Link: hotshot-platform.vercel.app
+## Deployed Link: [hotshot-platform.vercel.app](hotshot-platform.vercel.app)
 
 
 ## The Model
@@ -68,9 +68,9 @@ Hotshot:      Shipper → Platform (5-8% fee) → Dispatcher → Driver
 
 ## Test Accounts
 
-Shipper: shipper@test.com / password123
-Dispatcher: dispatcher@test.com / password123
-Driver: driver1@test.com / password123
+- Shipper: shipper@test.com / password123
+- Dispatcher: dispatcher@test.com / password123
+- Driver: driver1@test.com / password123
 
 ## Usage Instructions
 
